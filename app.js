@@ -1443,30 +1443,51 @@
         </div>
       </div>
 
-      <p style="font-size:0.92rem;color:var(--text-secondary);line-height:1.55">${escapeHtml(b.description)}</p>
+      <div class="detail-section-box">
+        <div class="detail-section-head">
+          ${ICONS.award}
+          <h3>Purpose</h3>
+        </div>
+        <p>${escapeHtml(b.purpose || b.description)}</p>
+      </div>
 
-      <div>
-        <h3 style="font-size:0.88rem;font-weight:700;margin-bottom:8px">Eligibility Criteria</h3>
+      <div class="detail-section-box">
+        <div class="detail-section-head">
+          ${ICONS.checkCircle}
+          <h3>Eligibility Requirements</h3>
+          <span class="badge ${b.match.eligible ? "badge-success" : "badge-warning"}" style="margin-left:auto">${b.match.eligible ? "Likely Eligible" : "Check Criteria"}</span>
+        </div>
         <ul class="check-list">
           ${b.eligibility.map(item => `<li>${ICONS.checkCircle}<span>${escapeHtml(item)}</span></li>`).join("")}
         </ul>
       </div>
 
-      <div>
-        <h3 style="font-size:0.88rem;font-weight:700;margin-bottom:8px">Required Documents</h3>
+      <div class="detail-section-box">
+        <div class="detail-section-head">
+          ${ICONS.file}
+          <h3>Required Documents</h3>
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           ${b.documents.map(doc => {
             const matchDoc = state.documents.find(d => d.name.toLowerCase().includes(doc.toLowerCase().split(" ")[0]));
             const ok = matchDoc && matchDoc.status === "verified";
-            return `<span class="badge ${ok ? "badge-success" : "badge-neutral"}">${ok ? "✓ " : ""}${escapeHtml(doc)}</span>`;
+            return `<span class="badge ${ok ? "badge-success" : "badge-neutral"}">${ok ? "✓ Verified: " : "• Needed: "}${escapeHtml(doc)}</span>`;
           }).join("")}
         </div>
       </div>
 
-      <div>
-        <h3 style="font-size:0.88rem;font-weight:700;margin-bottom:8px">How to Claim</h3>
-        <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:0.87rem;color:var(--text-secondary)">
-          ${b.steps.map(st => `<li>${escapeHtml(st)}</li>`).join("")}
+      <div class="detail-section-box">
+        <div class="detail-section-head">
+          ${ICONS.clock}
+          <h3>Application Procedures</h3>
+        </div>
+        <ol class="procedure-list">
+          ${b.steps.map((st, idx) => `
+            <li>
+              <span class="procedure-num">${idx + 1}</span>
+              <span>${escapeHtml(st)}</span>
+            </li>
+          `).join("")}
         </ol>
       </div>
 
