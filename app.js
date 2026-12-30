@@ -93,6 +93,24 @@
       choices: ["Post them publicly so an advisor can find them", "Share them only through a trusted school or program channel", "Send them to anyone who promises quick approval"],
       answer: 1,
       explanation: "Student IDs and financial records contain personal information. Use verified school or program channels and avoid public sharing."
+    },
+    {
+      prompt: "What should you know about a grant or scholarship before accepting it?",
+      choices: ["Its award amount, conditions, and renewal requirements", "That all awards have identical rules", "That accepting an award never requires follow-up"],
+      answer: 0,
+      explanation: "Award amounts, eligibility conditions, and renewal steps vary. Read the program's terms and ask its official contact if anything is unclear."
+    },
+    {
+      prompt: "A housing benefit asks for proof of your current address. Which document may help?",
+      choices: ["A class assignment", "A current lease or utility bill", "A student club flyer"],
+      answer: 1,
+      explanation: "A current lease or utility bill can show your address. Check the benefit's instructions to confirm which records it accepts."
+    },
+    {
+      prompt: "After submitting an application, what is a useful next step?",
+      choices: ["Keep the confirmation and check for status updates", "Delete every message about the application", "Assume approval without checking"],
+      answer: 0,
+      explanation: "Save the confirmation and monitor the program's official channel so you can respond if it requests more information."
     }
   ];
 
@@ -2051,6 +2069,7 @@
             <span class="eyebrow">Student benefits learning activity</span>
             <h2 id="learning-title">Benefit Basics</h2>
             <p>Practice checking eligibility, preparing documents, meeting deadlines, and protecting your information.</p>
+            <p class="learning-instructions"><strong>Instructions:</strong> Choose one answer. Read the feedback, then continue to the next question.</p>
           </div>
           <span class="badge badge-primary tabular">Question ${activity.questionIndex + 1} of ${total}</span>
         </div>
