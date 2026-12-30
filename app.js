@@ -1465,7 +1465,55 @@
   document.getElementById("open-profile-sidebar").addEventListener("click", openProfileModal);
   document.getElementById("open-profile-top").addEventListener("click", openProfileModal);
 
+  // Splash Screen Controller
+  const splashEl = document.getElementById("splash-screen");
+  const splashStatus = splashEl ? splashEl.querySelector(".splash-status") : null;
+  let splashStatusTimer = null;
+
+  function showSplash() {
+    if (!splashEl) return;
+    splashEl.hidden = false;
+    splashEl.classList.remove("is-leaving");
+    document.body.classList.add("splash-active");
+    const fill = splashEl.querySelector(".splash-loader-fill");
+    if (fill) {
+      fill.style.animation = "none";
+      void fill.offsetWidth;
+      fill.style.animation = "";
+    }
+    if (splashStatus) {
+      splashStatus.textContent = "Preparing your student hub…";
+      clearTimeout(splashStatusTimer);
+      splashStatusTimer = setTimeout(() => {
+        splashStatus.textContent = "Ready when you are";
+      }, 1750);
+    }
+    const enterBtn = document.getElementById("splash-enter");
+    if (enterBtn) setTimeout(() => enterBtn.focus(), 80);
+  }
+
+  function hideSplash() {
+    if (!splashEl || splashEl.hidden) return;
+    clearTimeout(splashStatusTimer);
+    splashEl.classList.add("is-leaving");
+    document.body.classList.remove("splash-active");
+    setTimeout(() => {
+      splashEl.hidden = true;
+      splashEl.classList.remove("is-leaving");
+    }, 460);
+  }
+
+  document.getElementById("splash-enter")?.addEventListener("click", hideSplash);
+  document.getElementById("splash-skip")?.addEventListener("click", hideSplash);
+  document.getElementById("splash-replay")?.addEventListener("click", showSplash);
+
   document.addEventListener("keydown", (e) => {
+    if (splashEl && !splashEl.hidden) {
+      if (e.key === "Escape" || e.key === "Enter") {
+        hideSplash();
+      }
+      return;
+    }
     if (e.key === "Escape") {
       if (!modalEl.hidden) closeModal();
       if (!notifDrawer.hidden) closeNotifs();
@@ -1477,4 +1525,5 @@
   if (VIEW_META[initialHash]) currentView = initialHash;
   syncChrome();
   renderView();
+  showSplash();
 })();
