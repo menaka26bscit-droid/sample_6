@@ -1266,6 +1266,32 @@ svg {
   color: #fff;
 }
 
+.category-filter-label {
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.category-count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.chip.is-active .category-count {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
 /* =========================================================
    Eligibility Wizard
    ========================================================= */

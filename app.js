@@ -710,6 +710,12 @@
   // =========================================================
   function renderExplore(root) {
     let items = getEnrichedBenefits();
+    const categoryCounts = DATA.categories.reduce((counts, category) => {
+      counts[category.id] = category.id === "all"
+        ? items.length
+        : items.filter(benefit => benefit.category === category.id).length;
+      return counts;
+    }, {});
 
     if (exploreFilter.category !== "all") {
       items = items.filter(b => b.category === exploreFilter.category);
@@ -754,7 +760,7 @@
         </div>
         <div class="pillars-grid">
           ${(DATA.supportPillars || []).map(p => `
-            <button type="button" class="pillar-card ${exploreFilter.category === p.id ? "is-active" : ""}" data-cat="${p.id}">
+            <button type="button" class="pillar-card ${exploreFilter.category === p.id ? "is-active" : ""}" data-cat="${p.id}" aria-pressed="${exploreFilter.category === p.id}">
               <div class="pillar-top">
                 <span class="benefit-icon tone-${p.tone}">${ICONS[p.icon] || ICONS.award}</span>
                 <span class="badge badge-neutral">${escapeHtml(p.stat)}</span>
@@ -784,12 +790,16 @@
           </button>
         </div>
 
-        <div class="chips-row" role="group" aria-label="Benefit categories">
+        <div>
+          <p class="category-filter-label">Filter by benefit type</p>
+          <div class="chips-row" role="group" aria-label="Filter benefits by type">
           ${DATA.categories.map(cat => `
-            <button class="chip ${exploreFilter.category === cat.id ? "is-active" : ""}" data-cat="${cat.id}" type="button">
+            <button class="chip ${exploreFilter.category === cat.id ? "is-active" : ""}" data-cat="${cat.id}" type="button" aria-pressed="${exploreFilter.category === cat.id}">
               ${escapeHtml(cat.label)}
+              <span class="category-count" aria-label="${categoryCounts[cat.id]} benefits">${categoryCounts[cat.id]}</span>
             </button>
           `).join("")}
+          </div>
         </div>
       </section>
 
