@@ -675,6 +675,28 @@
     }
 
     root.innerHTML = `
+      <section aria-label="Core student benefit programs">
+        <div class="section-header" style="margin-bottom:12px">
+          <div>
+            <h2>Core Student Benefit Programs</h2>
+            <p>Explore scholarships, financial assistance, and educational support tailored for you</p>
+          </div>
+        </div>
+        <div class="pillars-grid">
+          ${(DATA.supportPillars || []).map(p => `
+            <button type="button" class="pillar-card ${exploreFilter.category === p.id ? "is-active" : ""}" data-cat="${p.id}">
+              <div class="pillar-top">
+                <span class="benefit-icon tone-${p.tone}">${ICONS[p.icon] || ICONS.award}</span>
+                <span class="badge badge-neutral">${escapeHtml(p.stat)}</span>
+              </div>
+              <h3>${escapeHtml(p.title)}</h3>
+              <p>${escapeHtml(p.summary)}</p>
+              <span class="pillar-cta">${escapeHtml(p.cta)} →</span>
+            </button>
+          `).join("")}
+        </div>
+      </section>
+
       <section class="card filter-panel" aria-label="Filter benefits">
         <div class="filter-top-row">
           <div class="search-field">

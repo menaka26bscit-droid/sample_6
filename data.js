@@ -5,12 +5,45 @@
 window.EDUVIA_DATA = {
   categories: [
     { id: "all", label: "All Benefits" },
+    { id: "scholarships", label: "Scholarships" },
+    { id: "financial", label: "Financial Assistance" },
+    { id: "education", label: "Educational Support" },
     { id: "grants", label: "Grants & Aid" },
     { id: "tech", label: "Tech & Software" },
     { id: "transit", label: "Transit" },
     { id: "housing", label: "Housing & Meals" },
     { id: "health", label: "Health & Wellness" },
     { id: "career", label: "Career & Study" }
+  ],
+
+  supportPillars: [
+    {
+      id: "scholarships",
+      title: "Scholarships",
+      tone: "violet",
+      icon: "award",
+      stat: "Up to $2,500 / yr",
+      summary: "Merit, leadership, STEM, and first-generation awards that never need to be repaid.",
+      cta: "Explore Scholarships"
+    },
+    {
+      id: "financial",
+      title: "Financial Assistance",
+      tone: "green",
+      icon: "wallet",
+      stat: "Up to $3,000 support",
+      summary: "Need-based grants, emergency housing bridges, textbook aid, and tuition payment relief.",
+      cta: "View Financial Aid"
+    },
+    {
+      id: "education",
+      title: "Educational Support",
+      tone: "blue",
+      icon: "book",
+      stat: "Free tutoring & labs",
+      summary: "1-on-1 peer tutoring, writing centers, research stipends, exam prep, and software tools.",
+      cta: "See Study Support"
+    }
   ],
 
   defaultProfile: {
@@ -341,6 +374,83 @@ window.EDUVIA_DATA = {
         "Payout issued within 7 business days."
       ],
       rules: { levels: ["undergrad", "grad", "vocational"], income: ["low", "moderate"] }
+    },
+    {
+      id: "ben-merit-scholar",
+      title: "Eduvia Merit & Leadership Scholarship",
+      provider: "Future Leaders Foundation",
+      category: "scholarships",
+      tone: "violet",
+      icon: "award",
+      valueAnnual: 2500,
+      valueLabel: "$2,500 / year",
+      deadline: "2027-02-12",
+      deadlineLabel: "Feb 12, 2027",
+      urgent: true,
+      description: "Non-repayable scholarship recognizing academic achievement, campus leadership, or community service across all majors.",
+      eligibility: [
+        "Minimum 3.0 cumulative GPA or strong project portfolio",
+        "Enrolled full-time or part-time at an accredited institution",
+        "One brief personal statement (300 words)"
+      ],
+      documents: ["Enrollment Verification Letter", "Student ID Card Copy"],
+      steps: [
+        "Verify your active enrollment status in Documents.",
+        "Submit a short leadership or community impact essay.",
+        "Awards disburse directly toward tuition or study expenses."
+      ],
+      rules: { levels: ["undergrad", "grad"], enrollment: ["full-time", "part-time"], bonusFirstGen: true }
+    },
+    {
+      id: "ben-tuition-bridge",
+      title: "Zero-Interest Tuition Bridge Assistance",
+      provider: "Student Relief Network",
+      category: "financial",
+      tone: "green",
+      icon: "wallet",
+      valueAnnual: 1500,
+      valueLabel: "Up to $3,000 relief",
+      deadline: "2027-02-24",
+      deadlineLabel: "Feb 24, 2027",
+      urgent: false,
+      description: "Flexible financial assistance covering short-term tuition balances, registration holds, and semester fee installments with zero interest.",
+      eligibility: [
+        "Demonstrated temporary financial need",
+        "Active student standing for the current term",
+        "No prior unresolved tuition assistance balance"
+      ],
+      documents: ["Financial Aid Award Letter", "Enrollment Verification Letter"],
+      steps: [
+        "Upload your current Financial Aid Award Letter.",
+        "Select your tuition gap or installment schedule.",
+        "Receive advisor review within 3 business days."
+      ],
+      rules: { levels: ["undergrad", "grad", "vocational"], income: ["low", "moderate"] }
+    },
+    {
+      id: "ben-tutoring-support",
+      title: "Academic Tutoring & Mentorship Hub",
+      provider: "Campus Learning Commons",
+      category: "education",
+      tone: "blue",
+      icon: "book",
+      valueAnnual: 900,
+      valueLabel: "$900 / yr value",
+      deadline: null,
+      deadlineLabel: "Rolling",
+      urgent: false,
+      description: "Unlimited access to subject-matter tutoring, writing reviews, research mentorship, study skills workshops, and exam prep sessions.",
+      eligibility: [
+        "Active student enrollment in any degree or certificate program",
+        "Open to first-year, transfer, and graduate students"
+      ],
+      documents: ["Student ID Card Copy"],
+      steps: [
+        "Confirm your student profile and declared major.",
+        "Book a 1-on-1 or small-group study session online.",
+        "Receive follow-up notes and practice resources."
+      ],
+      rules: { levels: ["undergrad", "grad", "vocational"], enrollment: ["full-time", "part-time"] }
     }
   ],
 
