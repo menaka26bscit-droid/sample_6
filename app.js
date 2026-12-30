@@ -48,7 +48,7 @@
     eligibility: { title: "Eligibility", subtitle: "Answer 3 quick steps to personalize your student benefit matches" },
     wallet: { title: "Documents", subtitle: "Digital student benefit card and verification vault" },
     activities: { title: "Activities", subtitle: "Learn about student benefits and track your latest updates" },
-    progress: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
+    progress: { title: "Progress", subtitle: "Track benefit applications, completed activities, and learning progress" },
     register: { title: "Student Registration", subtitle: "Create your Eduvia account with basic academic details" },
     login: { title: "Student Sign In", subtitle: "Securely access your Eduvia benefits, documents, and progress" },
     dashboard: { title: "Student Dashboard", subtitle: "Available benefits, deadlines, and important updates" },
@@ -114,6 +114,32 @@
     }
   ];
 
+  function createLearningActivityState() {
+    return { questionIndex: 0, score: 0, selectedAnswer: null, answers: [], complete: false };
+  }
+
+  function normalizeLearningActivity(saved) {
+    if (!saved || typeof saved !== "object") return createLearningActivityState();
+    const answers = Array.from({ length: LEARNING_QUESTIONS.length }, (_, index) => {
+      const answer = saved.answers?.[index];
+      return Number.isInteger(answer) && answer >= 0 && answer < LEARNING_QUESTIONS[index].choices.length
+        ? answer
+        : null;
+    });
+    const completedAnswers = answers.filter(answer => answer !== null);
+    const questionIndex = Math.min(
+      LEARNING_QUESTIONS.length - 1,
+      Math.max(0, Number.isInteger(saved.questionIndex) ? saved.questionIndex : 0)
+    );
+    return {
+      questionIndex,
+      score: answers.reduce((score, answer, index) => score + (answer !== null && answer === LEARNING_QUESTIONS[index].answer ? 1 : 0), 0),
+      selectedAnswer: answers[questionIndex],
+      answers,
+      complete: Boolean(saved.complete) && completedAnswers.length === LEARNING_QUESTIONS.length
+    };
+  }
+
   // Load persisted state
   function loadState() {
     try {
@@ -128,7 +154,8 @@
           documents: Array.isArray(parsed.documents) ? parsed.documents : structuredClone(DATA.defaultDocuments),
           notifications: Array.isArray(parsed.notifications) ? parsed.notifications : structuredClone(DATA.defaultNotifications),
           tickets: Array.isArray(parsed.tickets) ? parsed.tickets : structuredClone(DATA.defaultTickets),
-          quizCompleted: Boolean(parsed.quizCompleted)
+          quizCompleted: Boolean(parsed.quizCompleted),
+          learningActivity: normalizeLearningActivity(parsed.learningActivity)
         };
       }
     } catch (_) {
@@ -142,7 +169,8 @@
       documents: structuredClone(DATA.defaultDocuments),
       notifications: structuredClone(DATA.defaultNotifications),
       tickets: structuredClone(DATA.defaultTickets),
-      quizCompleted: true
+      quizCompleted: true,
+      learningActivity: createLearningActivityState()
     };
   }
 
@@ -151,7 +179,7 @@
   let exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
   let appStatusTab = "all";
   let activityFilter = "all";
-  let learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, answers: [], complete: false };
+  let learningActivity = state.learningActivity;
   let faqQuery = "";
   let openFaqIndex = 0;
   let wizardStep = 0;
@@ -2243,6 +2271,7 @@
         learningActivity.selectedAnswer = answer;
         learningActivity.answers[learningActivity.questionIndex] = answer;
         if (answer === LEARNING_QUESTIONS[learningActivity.questionIndex].answer) learningActivity.score++;
+        saveState();
         renderActivities(root);
       });
     });
@@ -2254,11 +2283,14 @@
         learningActivity.questionIndex++;
         learningActivity.selectedAnswer = null;
       }
+      saveState();
       renderActivities(root);
     });
 
     root.querySelector("[data-learning-restart]")?.addEventListener("click", () => {
-      learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, answers: [], complete: false };
+      learningActivity = createLearningActivityState();
+      state.learningActivity = learningActivity;
+      saveState();
       renderActivities(root);
     });
   }
@@ -2278,6 +2310,9 @@
       : 0;
     const eligPct = state.quizCompleted ? 100 : 40;
     const overallPct = Math.round((docPct + appPct + eligPct) / 3);
+    const learningAnswered = learningActivity.answers.filter(answer => answer !== null).length;
+    const learningTotal = LEARNING_QUESTIONS.length;
+    const learningPct = Math.round((learningAnswered / learningTotal) * 100);
 
     const claimedValue = state.applications
       .filter(a => a.status === "approved")
@@ -2397,6 +2432,30 @@
               </div>
             `).join("")}
           </div>
+        </div>
+      </section>
+
+      <section class="card card-pad learning-progress-panel" aria-labelledby="learning-progress-title">
+        <div class="section-header">
+          <div>
+            <h2 id="learning-progress-title">Learning Activity Progress</h2>
+            <p>Track completed activities and your Benefit Basics learning progress.</p>
+          </div>
+          <span class="badge ${learningActivity.complete ? "badge-success" : "badge-primary"}">${learningActivity.complete ? "1 of 1 activity completed" : "0 of 1 activities completed"}</span>
+        </div>
+        <div class="learning-progress-summary">
+          <div class="learning-progress-icon">${ICONS.book}</div>
+          <div class="learning-progress-details">
+            <div class="learning-progress-title-row">
+              <strong>Benefit Basics</strong>
+              <span class="muted-sm tabular">${learningActivity.complete ? `${learningActivity.score}/${learningTotal} correct` : `${learningAnswered}/${learningTotal} questions answered`}</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Benefit Basics learning progress" aria-valuemin="0" aria-valuemax="${learningTotal}" aria-valuenow="${learningAnswered}">
+              <div class="progress-fill" style="width:${learningPct}%"></div>
+            </div>
+            <small class="muted-sm">${learningActivity.complete ? "Completed. Review the answer explanations any time." : learningAnswered ? "In progress. Your answers are saved on this device." : "Not started yet. Learn about eligibility, documents, deadlines, and privacy."}</small>
+          </div>
+          <button class="btn ${learningActivity.complete ? "btn-secondary" : "btn-primary"} btn-sm" type="button" data-nav="activities">${learningActivity.complete ? "Review Results" : learningAnswered ? "Continue Activity" : "Start Activity"}</button>
         </div>
       </section>
     `;
