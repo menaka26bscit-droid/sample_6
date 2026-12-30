@@ -181,6 +181,14 @@
     } else if (rules.bonusFirstGen && profile.firstGen) {
       score += 6;
     }
+    const gpaNum = Number(profile.gpa);
+    if (!Number.isNaN(gpaNum) && gpaNum > 0) {
+      if (benefit.category === "scholarships") {
+        score += gpaNum >= 3.5 ? 10 : gpaNum >= 3.0 ? 5 : -10;
+      } else if (benefit.category === "grants" || benefit.category === "financial") {
+        if (gpaNum >= 2.5) score += 4;
+      }
+    }
 
     score = Math.max(40, Math.min(99, score));
     const eligible = score >= 72;
@@ -778,37 +786,215 @@
   }
 
   // =========================================================
-  // View: Eligibility Check Wizard
+  // View: Eligibility Checking Section (Details Form + Quiz)
   // =========================================================
+  let eligibilityMode = "form";
+
   function renderEligibility(root) {
     if (showWizardResults) {
-      const matched = getEnrichedBenefits(state.profile)
-        .filter(b => b.match.eligible)
-        .sort((a, b) => b.match.score - a.match.score);
+      const all = getEnrichedBenefits(state.profile).sort((a, b) => b.match.score - a.match.score);
+      const matched = all.filter(b => b.match.eligible);
+      const nearMatches = all.filter(b => !b.match.eligible);
       const total = matched.reduce((s, b) => s + b.valueAnnual, 0);
 
       root.innerHTML = `
         <section class="match-summary-banner">
           <div>
-            <span class="badge badge-success" style="margin-bottom:8px">Profile Updated</span>
-            <h2 style="font-size:1.35rem;font-weight:800;letter-spacing:-0.02em">You matched with ${matched.length} benefits worth up to ${formatCurrency(total)}/yr</h2>
-            <p class="muted-sm" style="margin-top:4px">Your Dashboard and Explore rankings have been updated automatically.</p>
+            <span class="badge badge-success" style="margin-bottom:8px">Eligibility Checked</span>
+            <h2 style="font-size:1.35rem;font-weight:800;letter-spacing:-0.02em">You qualify for ${matched.length} benefits worth up to ${formatCurrency(total)}/yr</h2>
+            <p class="muted-sm" style="margin-top:4px">${escapeHtml(state.profile.school)} · ${escapeHtml(state.profile.major)} · ${state.profile.gpa ? `GPA ${escapeHtml(state.profile.gpa)} · ` : ""}${state.profile.enrollment === "full-time" ? "Full-Time" : "Part-Time"}</p>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn btn-secondary btn-sm" id="wizard-restart" type="button">Edit Answers</button>
-            <button class="btn btn-primary btn-sm" data-nav="dashboard" type="button">Go to Dashboard</button>
+            <button class="btn btn-secondary btn-sm" id="wizard-restart" type="button">Edit My Details</button>
+            <button class="btn btn-primary btn-sm" data-nav="explore" type="button">Browse All Benefits</button>
           </div>
         </section>
+
+        <div class="section-header" style="margin-bottom:-8px">
+          <div>
+            <h2>Eligible Benefits (${matched.length})</h2>
+            <p>Programs matched to the details you entered</p>
+          </div>
+        </div>
 
         <section class="benefits-grid">
           ${matched.map(renderBenefitCard).join("")}
         </section>
+
+        ${nearMatches.length ? `
+          <div class="section-header" style="margin-bottom:-8px;margin-top:8px">
+            <div>
+              <h2>Other Programs to Review (${nearMatches.length})</h2>
+              <p>Lower match based on your current profile — check individual requirements</p>
+            </div>
+          </div>
+          <section class="benefits-grid">
+            ${nearMatches.map(renderBenefitCard).join("")}
+          </section>
+        ` : ""}
       `;
 
       document.getElementById("wizard-restart").addEventListener("click", () => {
         showWizardResults = false;
         wizardStep = 0;
         wizardDraft = { ...state.profile };
+        renderEligibility(root);
+      });
+      return;
+    }
+
+    if (eligibilityMode === "form") {
+      const p = state.profile;
+      root.innerHTML = `
+        <section class="card card-pad" style="max-width:860px;margin:0 auto;width:100%">
+          <div class="section-header" style="margin-bottom:18px">
+            <div>
+              <h2>Check Your Benefit Eligibility</h2>
+              <p>Enter your academic and financial details for instant personalized matches</p>
+            </div>
+            <div class="tabs-row" role="tablist" aria-label="Eligibility check mode">
+              <button type="button" class="tab-btn is-active" data-elig-mode="form">Details Form</button>
+              <button type="button" class="tab-btn" data-elig-mode="wizard">3-Step Quiz</button>
+            </div>
+          </div>
+
+          <form id="elig-form" class="form-stack" novalidate>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="elig-school">School / University</label>
+                <input id="elig-school" type="text" required value="${escapeHtml(p.school)}" placeholder="e.g., State University" />
+              </div>
+              <div class="field">
+                <label for="elig-major">Major / Field of Study</label>
+                <input id="elig-major" type="text" required value="${escapeHtml(p.major)}" placeholder="e.g., Computer Science" />
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="elig-level">Program Level</label>
+                <select id="elig-level">
+                  <option value="undergrad" ${p.level === "undergrad" ? "selected" : ""}>Undergraduate</option>
+                  <option value="grad" ${p.level === "grad" ? "selected" : ""}>Graduate / PhD</option>
+                  <option value="vocational" ${p.level === "vocational" ? "selected" : ""}>Vocational / Certificate</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="elig-year">Year of Study</label>
+                <select id="elig-year">
+                  ${["Freshman", "Sophomore", "Junior", "Senior", "Graduate"].map(y => `<option ${p.year === y ? "selected" : ""}>${y}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="elig-gpa">Current GPA (0.0 – 4.0)</label>
+                <input id="elig-gpa" type="number" step="0.01" min="0" max="4" value="${escapeHtml(p.gpa ?? "3.4")}" placeholder="e.g., 3.4" />
+                <span class="field-error" id="err-elig-gpa" hidden></span>
+              </div>
+              <div class="field">
+                <label for="elig-enrollment">Enrollment Status</label>
+                <select id="elig-enrollment">
+                  <option value="full-time" ${p.enrollment === "full-time" ? "selected" : ""}>Full-Time (12+ credits)</option>
+                  <option value="part-time" ${p.enrollment === "part-time" ? "selected" : ""}>Part-Time (&lt;12 credits)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="elig-housing">Housing Situation</label>
+                <select id="elig-housing">
+                  <option value="off-campus" ${p.housing === "off-campus" ? "selected" : ""}>Off-campus Rental</option>
+                  <option value="on-campus" ${p.housing === "on-campus" ? "selected" : ""}>On-campus Dorm</option>
+                  <option value="commuter" ${p.housing === "commuter" ? "selected" : ""}>Living with Family / Commuter</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="elig-income">Financial Aid / Income Tier</label>
+                <select id="elig-income">
+                  <option value="low" ${p.incomeTier === "low" ? "selected" : ""}>High Need / Pell Eligible</option>
+                  <option value="moderate" ${p.incomeTier === "moderate" ? "selected" : ""}>Moderate Need</option>
+                  <option value="standard" ${p.incomeTier === "standard" ? "selected" : ""}>Standard / Merit Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="elig-commute">Primary Commute Method</label>
+              <select id="elig-commute">
+                <option value="transit" ${p.commute === "transit" ? "selected" : ""}>Public Transit (Bus / Rail)</option>
+                <option value="bike" ${p.commute === "bike" ? "selected" : ""}>Bike / Walk</option>
+                <option value="car" ${p.commute === "car" ? "selected" : ""}>Personal Vehicle</option>
+                <option value="remote" ${p.commute === "remote" ? "selected" : ""}>Fully Remote / Online</option>
+              </select>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:18px;padding:6px 0">
+              <label class="checkbox-row">
+                <input id="elig-firstgen" type="checkbox" ${p.firstGen ? "checked" : ""} />
+                <span>First-generation college student</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="elig-intl" type="checkbox" ${p.international ? "checked" : ""} />
+                <span>International student</span>
+              </label>
+            </div>
+
+            <div class="wizard-actions" style="margin-top:8px">
+              <span class="muted-sm">Updates your Dashboard &amp; Student Benefits rankings live</span>
+              <button class="btn btn-primary" type="submit">
+                ${ICONS.sparkles}
+                <span>Check My Eligibility</span>
+              </button>
+            </div>
+          </form>
+        </section>
+      `;
+
+      root.querySelectorAll("[data-elig-mode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          eligibilityMode = btn.dataset.eligMode;
+          wizardStep = 0;
+          wizardDraft = { ...state.profile };
+          renderEligibility(root);
+        });
+      });
+
+      document.getElementById("elig-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const gpaRaw = document.getElementById("elig-gpa").value.trim();
+        const gpaErr = document.getElementById("err-elig-gpa");
+        const gpaVal = gpaRaw === "" ? "" : Number(gpaRaw);
+        if (gpaRaw !== "" && (Number.isNaN(gpaVal) || gpaVal < 0 || gpaVal > 4)) {
+          gpaErr.textContent = "Please enter a GPA between 0.0 and 4.0.";
+          gpaErr.hidden = false;
+          document.getElementById("elig-gpa").classList.add("is-invalid");
+          return;
+        }
+        gpaErr.hidden = true;
+        document.getElementById("elig-gpa").classList.remove("is-invalid");
+
+        state.profile = {
+          ...state.profile,
+          school: document.getElementById("elig-school").value.trim() || state.profile.school,
+          major: document.getElementById("elig-major").value.trim() || state.profile.major,
+          level: document.getElementById("elig-level").value,
+          year: document.getElementById("elig-year").value,
+          gpa: gpaRaw === "" ? "" : Number(gpaVal).toFixed(2),
+          enrollment: document.getElementById("elig-enrollment").value,
+          housing: document.getElementById("elig-housing").value,
+          incomeTier: document.getElementById("elig-income").value,
+          commute: document.getElementById("elig-commute").value,
+          firstGen: document.getElementById("elig-firstgen").checked,
+          international: document.getElementById("elig-intl").checked
+        };
+        state.quizCompleted = true;
+        saveState();
+        syncChrome();
+        showWizardResults = true;
+        showToast("Eligibility calculated!");
         renderEligibility(root);
       });
       return;
