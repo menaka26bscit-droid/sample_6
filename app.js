@@ -148,51 +148,104 @@
     }, 2800);
   }
 
-  // Dynamic match score calculation
+  // Dynamic match score calculation with human-readable match reasons
   function computeMatch(benefit, profile = state.profile) {
     const rules = benefit.rules || {};
     let score = 62;
     let totalChecks = 0;
     let passedChecks = 0;
+    const reasons = [];
+    const unmatched = [];
+
+    const levelLabels = { undergrad: "Undergraduate", grad: "Graduate", vocational: "Vocational" };
+    const incomeLabels = { low: "High need", moderate: "Moderate need", standard: "Standard tier" };
+    const housingLabels = { "off-campus": "Off-campus", "on-campus": "On-campus", commuter: "Commuter" };
+    const commuteLabels = { transit: "Public transit", bike: "Bike / walk", car: "Vehicle", remote: "Remote" };
 
     if (rules.levels) {
       totalChecks++;
-      if (rules.levels.includes(profile.level)) { passedChecks++; score += 12; } else score -= 18;
+      if (rules.levels.includes(profile.level)) {
+        passedChecks++;
+        score += 12;
+        reasons.push(levelLabels[profile.level] || profile.level);
+      } else {
+        score -= 18;
+        unmatched.push("Program level");
+      }
     }
     if (rules.income) {
       totalChecks++;
-      if (rules.income.includes(profile.incomeTier)) { passedChecks++; score += 14; } else score -= 15;
+      if (rules.income.includes(profile.incomeTier)) {
+        passedChecks++;
+        score += 14;
+        reasons.push(incomeLabels[profile.incomeTier] || profile.incomeTier);
+      } else {
+        score -= 15;
+        unmatched.push("Income / aid tier");
+      }
     }
     if (rules.enrollment) {
       totalChecks++;
-      if (rules.enrollment.includes(profile.enrollment)) { passedChecks++; score += 8; } else score -= 10;
+      if (rules.enrollment.includes(profile.enrollment)) {
+        passedChecks++;
+        score += 8;
+        reasons.push(profile.enrollment === "full-time" ? "Full-Time" : "Part-Time");
+      } else {
+        score -= 10;
+        unmatched.push("Enrollment load");
+      }
     }
     if (rules.housing) {
       totalChecks++;
-      if (rules.housing.includes(profile.housing)) { passedChecks++; score += 10; } else score -= 12;
+      if (rules.housing.includes(profile.housing)) {
+        passedChecks++;
+        score += 10;
+        reasons.push(housingLabels[profile.housing] || profile.housing);
+      } else {
+        score -= 12;
+        unmatched.push("Housing status");
+      }
     }
     if (rules.commute) {
       totalChecks++;
-      if (rules.commute.includes(profile.commute)) { passedChecks++; score += 10; } else score -= 8;
+      if (rules.commute.includes(profile.commute)) {
+        passedChecks++;
+        score += 10;
+        reasons.push(commuteLabels[profile.commute] || profile.commute);
+      } else {
+        score -= 8;
+        unmatched.push("Commute type");
+      }
     }
     if (rules.requiresFirstGen) {
       totalChecks++;
-      if (profile.firstGen) { passedChecks++; score += 15; } else score -= 35;
+      if (profile.firstGen) {
+        passedChecks++;
+        score += 15;
+        reasons.push("First-gen student");
+      } else {
+        score -= 35;
+        unmatched.push("First-gen required");
+      }
     } else if (rules.bonusFirstGen && profile.firstGen) {
       score += 6;
+      reasons.push("First-gen bonus");
     }
     const gpaNum = Number(profile.gpa);
     if (!Number.isNaN(gpaNum) && gpaNum > 0) {
       if (benefit.category === "scholarships") {
-        score += gpaNum >= 3.5 ? 10 : gpaNum >= 3.0 ? 5 : -10;
-      } else if (benefit.category === "grants" || benefit.category === "financial") {
-        if (gpaNum >= 2.5) score += 4;
+        if (gpaNum >= 3.5) { score += 10; reasons.push(`Strong GPA (${gpaNum.toFixed(2)})`); }
+        else if (gpaNum >= 3.0) { score += 5; reasons.push(`GPA ${gpaNum.toFixed(2)}`); }
+        else { score -= 10; unmatched.push("3.0+ GPA preferred"); }
+      } else if ((benefit.category === "grants" || benefit.category === "financial") && gpaNum >= 2.5) {
+        score += 4;
+        reasons.push(`GPA ${gpaNum.toFixed(2)}`);
       }
     }
 
     score = Math.max(40, Math.min(99, score));
     const eligible = score >= 72;
-    return { score, eligible, passedChecks, totalChecks };
+    return { score, eligible, passedChecks, totalChecks, reasons, unmatched };
   }
 
   function getEnrichedBenefits(profile = state.profile) {
@@ -812,24 +865,57 @@
 
         <div class="section-header" style="margin-bottom:-8px">
           <div>
-            <h2>Eligible Benefits (${matched.length})</h2>
-            <p>Programs matched to the details you entered</p>
+            <h2>Suitable Benefits For You (${matched.length})</h2>
+            <p>Ranked matches showing exactly why each benefit fits your provided details</p>
           </div>
         </div>
 
-        <section class="benefits-grid">
-          ${matched.map(renderBenefitCard).join("")}
+        <section class="card card-pad">
+          <div class="suitable-list">
+            ${matched.map(b => `
+              <div class="suitable-row">
+                <div class="benefit-icon tone-${b.tone}">${ICONS[b.icon] || ICONS.award}</div>
+                <div class="suitable-body">
+                  <div class="suitable-head">
+                    <strong>${escapeHtml(b.title)}</strong>
+                    <span class="badge ${b.match.score >= 85 ? "badge-success" : "badge-primary"} tabular">${b.match.score}% suitable</span>
+                    <span class="badge badge-neutral tabular">${escapeHtml(b.valueLabel)}</span>
+                  </div>
+                  <div class="match-reasons-row">
+                    ${(b.match.reasons.length ? b.match.reasons : ["Active student"]).map(r => `<span class="reason-pill">✓ ${escapeHtml(r)}</span>`).join("")}
+                  </div>
+                </div>
+                <button class="btn btn-soft btn-sm" type="button" data-open-benefit="${b.id}">View Details</button>
+              </div>
+            `).join("")}
+          </div>
         </section>
 
         ${nearMatches.length ? `
           <div class="section-header" style="margin-bottom:-8px;margin-top:8px">
             <div>
               <h2>Other Programs to Review (${nearMatches.length})</h2>
-              <p>Lower match based on your current profile — check individual requirements</p>
+              <p>Lower match based on your current profile — review missing criteria before applying</p>
             </div>
           </div>
-          <section class="benefits-grid">
-            ${nearMatches.map(renderBenefitCard).join("")}
+          <section class="card card-pad">
+            <div class="suitable-list">
+              ${nearMatches.map(b => `
+                <div class="suitable-row">
+                  <div class="benefit-icon tone-${b.tone}">${ICONS[b.icon] || ICONS.award}</div>
+                  <div class="suitable-body">
+                    <div class="suitable-head">
+                      <strong>${escapeHtml(b.title)}</strong>
+                      <span class="badge badge-neutral tabular">${b.match.score}% match</span>
+                    </div>
+                    <div class="match-reasons-row">
+                      ${b.match.unmatched.map(u => `<span class="reason-pill is-warn">• Review: ${escapeHtml(u)}</span>`).join("")}
+                    </div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" type="button" data-open-benefit="${b.id}">Details</button>
+                </div>
+              `).join("")}
+            </div>
           </section>
         ` : ""}
       `;
@@ -1395,8 +1481,8 @@
         <div class="card card-pad">
           <div class="section-header" style="margin-bottom:14px">
             <div>
-              <h2>Document Vault</h2>
-              <p>Keep verification files ready for one-click benefit applications</p>
+              <h2>Required Documents</h2>
+              <p>Review the documents commonly needed for student benefits and keep each one ready to submit.</p>
             </div>
           </div>
 
@@ -1410,6 +1496,7 @@
                     <div class="doc-icon">${ICONS.file}</div>
                     <div style="min-width:0">
                       <strong style="display:block;font-size:0.9rem">${escapeHtml(doc.name)}</strong>
+                      <span class="doc-description">${escapeHtml(doc.description || "Keep this document available for benefit applications and verification.")}</span>
                       <small class="muted-sm">${escapeHtml(doc.subtitle)} · ${escapeHtml(doc.updatedAt)}</small>
                     </div>
                   </div>

@@ -485,6 +485,7 @@ window.EDUVIA_DATA = {
     {
       id: "doc-enrollment",
       name: "Enrollment Verification Letter",
+      description: "A current letter from your school confirming your enrollment status and academic term.",
       subtitle: "Spring 2027 · PDF · 412 KB",
       status: "verified",
       updatedAt: "Dec 10, 2026"
@@ -492,6 +493,7 @@ window.EDUVIA_DATA = {
     {
       id: "doc-id",
       name: "Student ID Card Copy",
+      description: "A clear image of the front and back of your valid student ID card.",
       subtitle: "Front & Back · PNG · 1.1 MB",
       status: "verified",
       updatedAt: "Dec 04, 2026"
@@ -499,6 +501,7 @@ window.EDUVIA_DATA = {
     {
       id: "doc-aid",
       name: "Financial Aid Award Letter",
+      description: "Your latest financial aid award notice showing grants, scholarships, and aid eligibility.",
       subtitle: "2026–2027 Academic Year",
       status: "pending",
       updatedAt: "Dec 22, 2026"
@@ -506,6 +509,7 @@ window.EDUVIA_DATA = {
     {
       id: "doc-residency",
       name: "Proof of Residency / Lease",
+      description: "A current lease, utility bill, or other document that confirms your home address.",
       subtitle: "Required for housing & meal stipends",
       status: "missing",
       updatedAt: "Not uploaded"
