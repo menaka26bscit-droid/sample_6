@@ -1416,6 +1416,7 @@
   function renderWallet(root) {
     const p = state.profile;
     const verifiedCount = state.documents.filter(d => d.status === "verified").length;
+    const preparedCount = state.documents.filter(d => d.prepared).length;
 
     root.innerHTML = `
       <section class="wallet-grid">
@@ -1479,7 +1480,28 @@
         </div>
 
         <div class="card card-pad">
-          <div class="section-header" style="margin-bottom:14px">
+          <div class="document-checklist">
+            <div class="section-header" style="margin-bottom:8px">
+              <div>
+                <h2>Document Preparation Checklist</h2>
+                <p>Mark each item when you have it ready. Your checklist is saved on this device.</p>
+              </div>
+              <span class="badge badge-primary tabular">${preparedCount}/${state.documents.length} ready</span>
+            </div>
+            <div class="document-checklist-items">
+              ${state.documents.map(doc => `
+                <label class="document-checklist-item">
+                  <input type="checkbox" data-prepared-doc="${doc.id}" ${doc.prepared ? "checked" : ""} />
+                  <span class="document-checklist-copy">
+                    <strong>${escapeHtml(doc.name)}</strong>
+                    <small>${escapeHtml(doc.description || "Gather this document before starting your application.")}</small>
+                  </span>
+                </label>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="section-header" style="margin:20px 0 14px">
             <div>
               <h2>Required Documents</h2>
               <p>Review the documents commonly needed for student benefits and keep each one ready to submit.</p>
@@ -1516,6 +1538,16 @@
         </div>
       </section>
     `;
+
+    root.querySelectorAll("[data-prepared-doc]").forEach(input => {
+      input.addEventListener("change", () => {
+        const doc = state.documents.find(d => d.id === input.dataset.preparedDoc);
+        if (!doc) return;
+        doc.prepared = input.checked;
+        saveState();
+        renderWallet(root);
+      });
+    });
 
     document.getElementById("wallet-edit-profile").addEventListener("click", openProfileModal);
 
