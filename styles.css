@@ -2850,6 +2850,99 @@ body.splash-active {
 /* =========================================================
    Activities Timeline & Progress Breakdown
    ========================================================= */
+.saved-items-panel {
+  margin-bottom: 18px;
+}
+
+.saved-items-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.saved-item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.saved-item-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.saved-item-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 11px;
+}
+
+.saved-item-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.saved-item-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.saved-item-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.saved-item-heading strong {
+  font-size: 0.86rem;
+}
+
+.saved-item-detail {
+  display: -webkit-box;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 0.79rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.saved-item-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 5px;
+}
+
+.saved-items-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.saved-items-empty > div {
+  flex: 1;
+}
+
+.saved-items-empty strong {
+  font-size: 0.86rem;
+}
+
+.saved-items-empty p {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 0.79rem;
+}
+
 .activity-timeline {
   display: flex;
   flex-direction: column;
@@ -3224,6 +3317,23 @@ body.splash-active {
 }
 
 @media (max-width: 580px) {
+  .saved-item-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .saved-item-actions {
+    margin-left: 50px;
+  }
+  .saved-items-empty {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .saved-items-empty > div {
+    flex-basis: calc(100% - 55px);
+  }
+  .saved-items-empty > .btn {
+    margin-left: 50px;
+  }
   .learning-heading {
     flex-direction: column;
     gap: 8px;

@@ -47,7 +47,7 @@
     explore: { title: "Student Benefits", subtitle: "Browse grants, discounts, transit, housing, and wellness perks" },
     eligibility: { title: "Eligibility", subtitle: "Answer 3 quick steps to personalize your student benefit matches" },
     wallet: { title: "Documents", subtitle: "Digital student benefit card and verification vault" },
-    activities: { title: "Activities", subtitle: "Learn about student benefits and track your latest updates" },
+    activities: { title: "Activities", subtitle: "Review updates, learning progress, and saved benefit information" },
     progress: { title: "Progress", subtitle: "Track benefit applications, completed activities, and learning progress" },
     register: { title: "Student Registration", subtitle: "Create your Eduvia account with basic academic details" },
     login: { title: "Student Sign In", subtitle: "Securely access your Eduvia benefits, documents, and progress" },
@@ -2200,6 +2200,77 @@
     `;
   }
 
+  function renderSavedItemsSection() {
+    const savedBenefits = state.savedIds
+      .map(id => DATA.benefits.find(benefit => benefit.id === id))
+      .filter(Boolean);
+    const savedInfo = state.savedInfo
+      .map(item => {
+        const benefit = DATA.benefits.find(entry => entry.id === item.benefitId);
+        const info = benefit && getBenefitInfo(benefit, item.section);
+        return benefit && info ? { ...item, benefit, info } : null;
+      })
+      .filter(Boolean);
+    const total = savedBenefits.length + savedInfo.length;
+
+    return `
+      <section class="card card-pad saved-items-panel" aria-labelledby="saved-items-title">
+        <div class="section-header">
+          <div>
+            <h2 id="saved-items-title">Saved Items</h2>
+            <p>Your bookmarked benefits and important information, ready to revisit.</p>
+          </div>
+          <span class="badge badge-violet tabular">${total} saved</span>
+        </div>
+        ${total ? `
+          <div class="saved-items-list">
+            ${savedBenefits.map(benefit => `
+              <article class="saved-item-row">
+                <span class="saved-item-icon tone-${benefit.tone}">${ICONS[benefit.icon] || ICONS.award}</span>
+                <div class="saved-item-copy">
+                  <div class="saved-item-heading">
+                    <strong>${escapeHtml(benefit.title)}</strong>
+                    <span class="badge badge-primary">Benefit</span>
+                  </div>
+                  <p class="saved-item-detail">${escapeHtml(benefit.provider)} · ${escapeHtml(benefit.valueLabel)} · ${benefit.deadline ? `Due ${escapeHtml(benefit.deadlineLabel)}` : "Rolling"}</p>
+                </div>
+                <div class="saved-item-actions">
+                  <button class="btn btn-soft btn-sm" type="button" data-open-benefit="${escapeHtml(benefit.id)}">Open</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-toggle-save="${escapeHtml(benefit.id)}">Remove</button>
+                </div>
+              </article>
+            `).join("")}
+            ${savedInfo.map(item => `
+              <article class="saved-item-row">
+                <span class="saved-item-icon tone-violet">${ICONS.bookmark}</span>
+                <div class="saved-item-copy">
+                  <div class="saved-item-heading">
+                    <strong>${escapeHtml(item.info.label)} · ${escapeHtml(item.benefit.title)}</strong>
+                    <span class="badge badge-violet">Information</span>
+                  </div>
+                  <p class="saved-item-detail">${escapeHtml(item.info.detail)}</p>
+                </div>
+                <div class="saved-item-actions">
+                  <button class="btn btn-soft btn-sm" type="button" data-open-benefit="${escapeHtml(item.benefit.id)}">Open</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-remove-info="${escapeHtml(item.id)}">Remove</button>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        ` : `
+          <div class="saved-items-empty">
+            <span class="saved-item-icon tone-violet">${ICONS.bookmark}</span>
+            <div>
+              <strong>No saved items yet</strong>
+              <p>Bookmark a benefit or save a useful section from its details to keep it here.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" data-nav="explore">Explore Benefits</button>
+          </div>
+        `}
+      </section>
+    `;
+  }
+
   function renderActivities(root) {
     const items = [];
 
@@ -2275,6 +2346,7 @@
       : items.filter(i => i.type === activityFilter);
 
     root.innerHTML = `
+      ${renderSavedItemsSection()}
       ${renderLearningActivity()}
 
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -2329,6 +2401,15 @@
     root.querySelectorAll("[data-act-filter]").forEach(btn => {
       btn.addEventListener("click", () => {
         activityFilter = btn.dataset.actFilter;
+        renderActivities(root);
+      });
+    });
+
+    root.querySelectorAll("[data-remove-info]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const item = state.savedInfo.find(saved => saved.id === btn.dataset.removeInfo);
+        if (!item) return;
+        toggleInfoSave(item.benefitId, item.section);
         renderActivities(root);
       });
     });
