@@ -1783,17 +1783,26 @@
 
       <div class="detail-section-box">
         <div class="detail-section-head">
-          ${ICONS.clock}
-          <h3>Application Procedures</h3>
+          ${ICONS.checkCircle}
+          <h3>Step-by-Step Application Guidance</h3>
         </div>
-        <ol class="procedure-list">
+        <p class="procedure-intro">Follow these ${b.steps.length} steps to prepare and complete your ${escapeHtml(b.title)} application.</p>
+        <ol class="procedure-list" aria-label="Application steps for ${escapeHtml(b.title)}">
           ${b.steps.map((st, idx) => `
             <li>
-              <span class="procedure-num">${idx + 1}</span>
+              <span class="procedure-num" aria-label="Step ${idx + 1}">${idx + 1}</span>
               <span>${escapeHtml(st)}</span>
             </li>
           `).join("")}
         </ol>
+      </div>
+
+      <div class="detail-section-box">
+        <div class="detail-section-head">
+          ${ICONS.clock}
+          <h3>Deadline</h3>
+        </div>
+        <p>${b.deadline ? `Submit by ${escapeHtml(b.deadlineLabel)}.` : "Applications are accepted on a rolling basis."}</p>
       </div>
 
       <div class="modal-footer-actions">

@@ -2582,6 +2582,12 @@ svg {
   gap: 9px;
 }
 
+.procedure-intro {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
 .procedure-list li {
   display: flex;
   align-items: flex-start;
