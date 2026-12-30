@@ -718,13 +718,22 @@
       items = items.filter(b => b.isSaved);
     }
     if (exploreFilter.query.trim()) {
-      const q = exploreFilter.query.toLowerCase();
-      items = items.filter(b =>
-        b.title.toLowerCase().includes(q) ||
-        b.provider.toLowerCase().includes(q) ||
-        b.description.toLowerCase().includes(q) ||
-        b.category.toLowerCase().includes(q)
-      );
+      const keywords = exploreFilter.query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+      items = items.filter(b => {
+        const categoryLabel = DATA.categories.find(category => category.id === b.category)?.label || b.category;
+        const searchableText = [
+          b.title,
+          b.provider,
+          b.description,
+          categoryLabel,
+          b.valueLabel,
+          b.deadlineLabel,
+          ...(b.eligibility || []),
+          ...(b.documents || []),
+          ...(b.steps || [])
+        ].join(" ").toLocaleLowerCase();
+        return keywords.every(keyword => searchableText.includes(keyword));
+      });
     }
 
     if (exploreFilter.sort === "match") {
@@ -762,7 +771,7 @@
         <div class="filter-top-row">
           <div class="search-field">
             ${ICONS.search}
-            <input type="search" id="explore-search" placeholder="Search by name, provider, or keyword..." value="${escapeHtml(exploreFilter.query)}" aria-label="Search benefits" />
+            <input type="search" id="explore-search" placeholder="Search benefits, eligibility, documents, or keywords..." value="${escapeHtml(exploreFilter.query)}" aria-label="Search benefit names, providers, eligibility, documents, and application steps" />
           </div>
           <select class="select-field" id="explore-sort" aria-label="Sort benefits">
             <option value="match" ${exploreFilter.sort === "match" ? "selected" : ""}>Sort: Best Match</option>
