@@ -44,6 +44,7 @@
     wallet: { title: "Documents", subtitle: "Digital student benefit card and verification vault" },
     activities: { title: "Activities", subtitle: "Track applications, document uploads, and recent updates" },
     progress: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
+    register: { title: "Student Registration", subtitle: "Create your Eduvia account with basic academic details" },
     dashboard: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
     applications: { title: "Applications", subtitle: "Monitor submissions, upload notes, and track approvals" },
     support: { title: "Help Center", subtitle: "FAQs, emergency aid lines, and 1-on-1 advisor requests" }
@@ -1666,10 +1667,289 @@
     `;
   }
 
+  // =========================================================
+  // View: Student Registration Page
+  // =========================================================
+  let registerComplete = false;
+
+  function evaluatePassword(pw) {
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+    if (/\d/.test(pw)) score++;
+    if (/[^A-Za-z0-9]/.test(pw)) score++;
+    const map = [
+      { label: "Too short", cls: "" },
+      { label: "Weak", cls: "weak" },
+      { label: "Fair", cls: "fair" },
+      { label: "Good", cls: "good" },
+      { label: "Strong", cls: "strong" }
+    ];
+    return { score, ...map[score] };
+  }
+
+  function renderRegister(root) {
+    if (registerComplete) {
+      root.innerHTML = `
+        <section class="card card-pad register-success" style="max-width:560px;margin:12px auto">
+          <div class="register-success-icon">${ICONS.checkCircle}</div>
+          <h2 style="font-size:1.35rem;font-weight:800;letter-spacing:-0.02em">Welcome to Eduvia, ${escapeHtml(state.profile.name.split(" ")[0])}!</h2>
+          <p class="muted-sm" style="max-width:420px">Your student account for <strong>${escapeHtml(state.profile.school)}</strong> (${escapeHtml(state.profile.major)} · ${escapeHtml(state.profile.year)}) is ready. Your digital student ID and benefit matches have been updated.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px">
+            <button class="btn btn-primary" data-nav="explore" type="button">Explore Student Benefits</button>
+            <button class="btn btn-secondary" data-nav="eligibility" type="button">Check Eligibility</button>
+            <button class="btn btn-ghost" id="reg-edit-again" type="button">Register Another Student</button>
+          </div>
+        </section>
+      `;
+      document.getElementById("reg-edit-again").addEventListener("click", () => {
+        registerComplete = false;
+        renderRegister(root);
+      });
+      return;
+    }
+
+    const p = state.profile;
+    root.innerHTML = `
+      <section class="register-layout">
+        <aside class="register-aside" aria-label="Why create an Eduvia account">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.16);display:grid;place-items:center">
+              <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="none">
+                <path d="M16 5L3 11.5L16 18L29 11.5L16 5Z" fill="white" />
+                <path d="M8.5 15.8V21.5C8.5 23.8 11.9 25.8 16 25.8C20.1 25.8 23.5 23.8 23.5 21.5V15.8L16 19.5L8.5 15.8Z" fill="#BFDBFE" />
+              </svg>
+            </span>
+            <strong style="font-size:1.1rem">Eduvia Account</strong>
+          </div>
+          <h2>One profile for every student grant, discount, and perk.</h2>
+          <p>Create your free student account in under a minute to save benefits, track applications, and carry your digital student pass anywhere.</p>
+          <ul class="register-perks">
+            <li>${ICONS.checkCircle}<span>Instant eligibility matching tailored to your degree and enrollment</span></li>
+            <li>${ICONS.checkCircle}<span>Secure document checklist &amp; application progress tracking</span></li>
+            <li>${ICONS.checkCircle}<span>Free 1-on-1 advisor support for grants and deadline alerts</span></li>
+          </ul>
+          <div style="padding-top:14px;border-top:1px solid rgba(255,255,255,0.16);font-size:0.8rem;color:rgba(219,234,254,0.82)">
+            Prototype privacy note: Account details are saved locally in your browser. Passwords are validated in-memory and never stored.
+          </div>
+        </aside>
+
+        <div class="card register-card">
+          <div class="section-header" style="margin-bottom:16px">
+            <div>
+              <h2>Create Your Student Account</h2>
+              <p>Enter your login credentials and basic academic details</p>
+            </div>
+          </div>
+
+          <form id="register-form" class="form-stack" novalidate>
+            <span class="register-section-label">Account Credentials</span>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="reg-name">Full Name *</label>
+                <input id="reg-name" type="text" placeholder="e.g., Maya Patel" autocomplete="name" required value="${escapeHtml(p.name)}" />
+                <span class="field-error" id="err-name" hidden></span>
+              </div>
+              <div class="field">
+                <label for="reg-email">Student Email (.edu) *</label>
+                <input id="reg-email" type="email" placeholder="you@university.edu" autocomplete="email" required value="${escapeHtml(p.email)}" />
+                <span class="field-error" id="err-email" hidden></span>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="reg-password">Password *</label>
+                <div class="input-wrap">
+                  <input id="reg-password" type="password" placeholder="Minimum 8 characters" autocomplete="new-password" required />
+                  <button class="input-eye-btn" type="button" data-toggle-pw="reg-password" aria-label="Show or hide password">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+                  </button>
+                </div>
+                <div class="strength-row" aria-live="polite">
+                  <div class="strength-bars" id="pw-bars">
+                    <span class="strength-bar"></span>
+                    <span class="strength-bar"></span>
+                    <span class="strength-bar"></span>
+                    <span class="strength-bar"></span>
+                  </div>
+                  <span class="strength-label" id="pw-label">8+ chars</span>
+                </div>
+                <span class="field-error" id="err-password" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="reg-confirm">Confirm Password *</label>
+                <div class="input-wrap">
+                  <input id="reg-confirm" type="password" placeholder="Re-enter password" autocomplete="new-password" required />
+                  <button class="input-eye-btn" type="button" data-toggle-pw="reg-confirm" aria-label="Show or hide confirm password">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+                  </button>
+                </div>
+                <span class="field-error" id="err-confirm" hidden></span>
+              </div>
+            </div>
+
+            <span class="register-section-label" style="margin-top:10px">Basic Student Details</span>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="reg-school">University / College *</label>
+                <input id="reg-school" type="text" placeholder="e.g., State University" required value="${escapeHtml(p.school)}" />
+                <span class="field-error" id="err-school" hidden></span>
+              </div>
+              <div class="field">
+                <label for="reg-major">Major / Program *</label>
+                <input id="reg-major" type="text" placeholder="e.g., Computer Science" required value="${escapeHtml(p.major)}" />
+                <span class="field-error" id="err-major" hidden></span>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="reg-level">Program Level</label>
+                <select id="reg-level">
+                  <option value="undergrad" ${p.level === "undergrad" ? "selected" : ""}>Undergraduate</option>
+                  <option value="grad" ${p.level === "grad" ? "selected" : ""}>Graduate / PhD</option>
+                  <option value="vocational" ${p.level === "vocational" ? "selected" : ""}>Vocational / Certificate</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reg-year">Year of Study</label>
+                <select id="reg-year">
+                  ${["Freshman", "Sophomore", "Junior", "Senior", "Graduate"].map(y => `<option ${p.year === y ? "selected" : ""}>${y}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="reg-enrollment">Enrollment Status</label>
+                <select id="reg-enrollment">
+                  <option value="full-time" ${p.enrollment === "full-time" ? "selected" : ""}>Full-Time (12+ credits)</option>
+                  <option value="part-time" ${p.enrollment === "part-time" ? "selected" : ""}>Part-Time (&lt;12 credits)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reg-phone">Phone Number <span class="muted-sm">(optional)</span></label>
+                <input id="reg-phone" type="tel" placeholder="+1 (555) 234-5678" autocomplete="tel" value="${escapeHtml(p.phone || "")}" />
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="reg-terms" type="checkbox" checked />
+              <span>I agree to the Eduvia student terms and understand my details are used to match eligible benefits.</span>
+            </label>
+            <span class="field-error" id="err-terms" hidden></span>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:8px">
+              <button class="btn btn-ghost btn-sm" type="button" data-nav="explore">Continue without registering</button>
+              <button class="btn btn-primary" type="submit">
+                <span>Create Account</span>
+                ${ICONS.arrowRight}
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    `;
+
+    // Show / hide password toggles
+    root.querySelectorAll("[data-toggle-pw]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.dataset.togglePw);
+        if (!input) return;
+        input.type = input.type === "password" ? "text" : "password";
+      });
+    });
+
+    // Live password strength indicator
+    const pwInput = document.getElementById("reg-password");
+    const pwBars = root.querySelectorAll("#pw-bars .strength-bar");
+    const pwLabel = document.getElementById("pw-label");
+    pwInput.addEventListener("input", () => {
+      const res = evaluatePassword(pwInput.value);
+      pwLabel.textContent = pwInput.value ? res.label : "8+ chars";
+      pwBars.forEach((bar, i) => {
+        bar.className = "strength-bar" + (i < res.score && res.cls ? " " + res.cls : "");
+      });
+    });
+
+    const setErr = (id, inputId, msg) => {
+      const err = document.getElementById(id);
+      const inp = inputId ? document.getElementById(inputId) : null;
+      if (err) {
+        err.textContent = msg;
+        err.hidden = !msg;
+      }
+      if (inp) inp.classList.toggle("is-invalid", Boolean(msg));
+    };
+
+    document.getElementById("register-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("reg-name").value.trim();
+      const email = document.getElementById("reg-email").value.trim();
+      const pw = pwInput.value;
+      const confirm = document.getElementById("reg-confirm").value;
+      const school = document.getElementById("reg-school").value.trim();
+      const major = document.getElementById("reg-major").value.trim();
+      const level = document.getElementById("reg-level").value;
+      const year = document.getElementById("reg-year").value;
+      const enrollment = document.getElementById("reg-enrollment").value;
+      const phone = document.getElementById("reg-phone").value.trim();
+      const terms = document.getElementById("reg-terms").checked;
+
+      let valid = true;
+      if (name.length < 2) { setErr("err-name", "reg-name", "Please enter your full name."); valid = false; } else setErr("err-name", "reg-name", "");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("err-email", "reg-email", "Enter a valid email address."); valid = false; } else setErr("err-email", "reg-email", "");
+      if (pw.length < 8) { setErr("err-password", "reg-password", "Password must be at least 8 characters."); valid = false; } else setErr("err-password", "reg-password", "");
+      if (confirm !== pw) { setErr("err-confirm", "reg-confirm", "Passwords do not match."); valid = false; } else setErr("err-confirm", "reg-confirm", "");
+      if (!school) { setErr("err-school", "reg-school", "Enter your school or university."); valid = false; } else setErr("err-school", "reg-school", "");
+      if (!major) { setErr("err-major", "reg-major", "Enter your major or program."); valid = false; } else setErr("err-major", "reg-major", "");
+      if (!terms) { setErr("err-terms", null, "Please accept the terms to continue."); valid = false; } else setErr("err-terms", null, "");
+
+      if (!valid) {
+        showToast("Please fix the highlighted fields");
+        return;
+      }
+
+      // Persist non-sensitive profile details only (never store raw password)
+      state.profile = {
+        ...state.profile,
+        name,
+        email,
+        school,
+        major,
+        level,
+        year,
+        enrollment,
+        phone,
+        verified: true,
+        registered: true,
+        studentId: state.profile.studentId || ("EDV-2026-" + Math.floor(10000 + Math.random() * 89999))
+      };
+      state.notifications.unshift({
+        id: "n-" + Date.now(),
+        title: `Welcome to Eduvia, ${name.split(" ")[0]}!`,
+        body: `Account created for ${school}. Your benefit matches have been refreshed.`,
+        time: "Just now",
+        unread: true,
+        target: "explore"
+      });
+      saveState();
+      syncChrome();
+      registerComplete = true;
+      showToast("Student account created!");
+      renderRegister(root);
+    });
+  }
+
   // Master View Renderer + Delegated Events
   function renderView() {
     const root = document.getElementById("main-content");
     if (currentView === "progress" || currentView === "dashboard") renderProgress(root);
+    else if (currentView === "register") renderRegister(root);
     else if (currentView === "explore") renderExplore(root);
     else if (currentView === "eligibility") renderEligibility(root);
     else if (currentView === "activities") renderActivities(root);
@@ -1770,6 +2050,11 @@
   }
 
   document.getElementById("splash-enter")?.addEventListener("click", hideSplash);
+  document.getElementById("splash-register")?.addEventListener("click", () => {
+    hideSplash();
+    registerComplete = false;
+    navigate("register");
+  });
   document.getElementById("splash-skip")?.addEventListener("click", hideSplash);
   document.getElementById("splash-replay")?.addEventListener("click", showSplash);
 
