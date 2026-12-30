@@ -39,11 +39,13 @@
   };
 
   const VIEW_META = {
-    dashboard: { title: "Dashboard", subtitle: "Track eligible aid, perks, and deadlines in one place" },
-    explore: { title: "Explore Benefits", subtitle: "Browse grants, discounts, transit, housing, and wellness perks" },
-    eligibility: { title: "Eligibility Check", subtitle: "Answer 3 quick steps to personalize your student benefit matches" },
+    explore: { title: "Student Benefits", subtitle: "Browse grants, discounts, transit, housing, and wellness perks" },
+    eligibility: { title: "Eligibility", subtitle: "Answer 3 quick steps to personalize your student benefit matches" },
+    wallet: { title: "Documents", subtitle: "Digital student benefit card and verification vault" },
+    activities: { title: "Activities", subtitle: "Track applications, document uploads, and recent updates" },
+    progress: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
+    dashboard: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
     applications: { title: "Applications", subtitle: "Monitor submissions, upload notes, and track approvals" },
-    wallet: { title: "ID & Documents", subtitle: "Digital student benefit card and verification vault" },
     support: { title: "Help Center", subtitle: "FAQs, emergency aid lines, and 1-on-1 advisor requests" }
   };
 
@@ -87,9 +89,10 @@
   }
 
   let state = loadState();
-  let currentView = "dashboard";
+  let currentView = "explore";
   let exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
   let appStatusTab = "all";
+  let activityFilter = "all";
   let faqQuery = "";
   let openFaqIndex = 0;
   let wizardStep = 0;
@@ -204,12 +207,17 @@
     const eligibleCount = getEnrichedBenefits().filter(b => b.match.eligible).length;
     document.getElementById("nav-benefits-count").textContent = eligibleCount;
     document.getElementById("nav-apps-count").textContent = state.applications.length;
+    const docsEl = document.getElementById("nav-docs-count");
+    if (docsEl) {
+      const verifiedDocs = state.documents.filter(d => d.status === "verified").length;
+      docsEl.textContent = `${verifiedDocs}/${state.documents.length}`;
+    }
 
     const unreadCount = state.notifications.filter(n => n.unread).length;
     const badge = document.getElementById("notif-badge");
     badge.hidden = unreadCount === 0;
 
-    const meta = VIEW_META[currentView] || VIEW_META.dashboard;
+    const meta = VIEW_META[currentView] || VIEW_META.explore;
     document.getElementById("page-title").textContent = meta.title;
     document.getElementById("page-subtitle").textContent = meta.subtitle;
 
@@ -221,7 +229,8 @@
   }
 
   function navigate(view) {
-    if (!VIEW_META[view]) view = "dashboard";
+    if (!VIEW_META[view]) view = "explore";
+    if (view === "dashboard") view = "progress";
     currentView = view;
     if (view === "eligibility") {
       wizardDraft = { ...state.profile };
@@ -1401,12 +1410,269 @@
     renderView();
   }
 
+  // =========================================================
+  // View: Activities (Timeline + Applications Quick Manage)
+  // =========================================================
+  function renderActivities(root) {
+    const items = [];
+
+    state.applications.forEach(app => {
+      const ben = DATA.benefits.find(b => b.id === app.benefitId);
+      if (!ben) return;
+      const st = STATUS_META[app.status];
+      items.push({
+        type: "applications",
+        title: `${ben.title} — ${st.label}`,
+        detail: `Ref ${app.ref} · ${app.notes || "Application updated"}`,
+        meta: app.updatedAt,
+        badge: st.badge,
+        badgeText: st.label,
+        icon: ben.icon || "file",
+        tone: ben.tone || "blue",
+        action: { label: "Manage", nav: "applications" }
+      });
+    });
+
+    state.documents.forEach(doc => {
+      const tone = doc.status === "verified" ? "green" : doc.status === "pending" ? "amber" : "red";
+      const badge = doc.status === "verified" ? "badge-success" : doc.status === "pending" ? "badge-warning" : "badge-danger";
+      const label = doc.status === "verified" ? "Verified" : doc.status === "pending" ? "Under Review" : "Action Needed";
+      items.push({
+        type: "documents",
+        title: `Document: ${doc.name}`,
+        detail: doc.subtitle,
+        meta: doc.updatedAt,
+        badge,
+        badgeText: label,
+        icon: "file",
+        tone,
+        action: { label: "Open Vault", nav: "wallet" }
+      });
+    });
+
+    state.savedIds.forEach(id => {
+      const ben = DATA.benefits.find(b => b.id === id);
+      if (!ben) return;
+      items.push({
+        type: "saved",
+        title: `Saved: ${ben.title}`,
+        detail: `${ben.provider} · ${ben.valueLabel}`,
+        meta: ben.deadline ? `Due ${ben.deadlineLabel}` : "Rolling",
+        badge: "badge-violet",
+        badgeText: "Saved",
+        icon: "bookmark",
+        tone: "violet",
+        action: { label: "View", benefitId: ben.id }
+      });
+    });
+
+    const filtered = activityFilter === "all"
+      ? items
+      : items.filter(i => i.type === activityFilter);
+
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div class="chips-row" role="group" aria-label="Filter activities">
+          ${[
+            ["all", `All (${items.length})`],
+            ["applications", `Applications (${items.filter(i => i.type === "applications").length})`],
+            ["documents", `Documents (${items.filter(i => i.type === "documents").length})`],
+            ["saved", `Saved (${items.filter(i => i.type === "saved").length})`]
+          ].map(([key, label]) => `
+            <button type="button" class="chip ${activityFilter === key ? "is-active" : ""}" data-act-filter="${key}">${label}</button>
+          `).join("")}
+        </div>
+        <button class="btn btn-primary btn-sm" data-nav="applications" type="button">
+          ${ICONS.file}
+          <span>Manage Applications</span>
+        </button>
+      </div>
+
+      ${filtered.length ? `
+        <section class="card card-pad">
+          <div class="activity-timeline">
+            ${filtered.map(item => `
+              <div class="activity-row">
+                <div class="activity-icon tone-${item.tone}">${ICONS[item.icon] || ICONS.activity}</div>
+                <div class="activity-body">
+                  <div class="activity-head">
+                    <strong>${escapeHtml(item.title)}</strong>
+                    <span class="badge ${item.badge}">${escapeHtml(item.badgeText)}</span>
+                  </div>
+                  <p>${escapeHtml(item.detail)}</p>
+                  <small class="muted-sm">${escapeHtml(item.meta)}</small>
+                </div>
+                ${item.action.nav
+                  ? `<button class="btn btn-secondary btn-sm" data-nav="${item.action.nav}" type="button">${item.action.label}</button>`
+                  : `<button class="btn btn-soft btn-sm" data-open-benefit="${item.action.benefitId}" type="button">${item.action.label}</button>`}
+              </div>
+            `).join("")}
+          </div>
+        </section>
+      ` : `
+        <section class="card empty-state">
+          ${ICONS.activity}
+          <h3>No activities here yet</h3>
+          <p>Start exploring benefits or uploading documents to see your timeline update.</p>
+          <button class="btn btn-primary btn-sm" data-nav="explore" type="button">Browse Student Benefits</button>
+        </section>
+      `}
+    `;
+
+    root.querySelectorAll("[data-act-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activityFilter = btn.dataset.actFilter;
+        renderActivities(root);
+      });
+    });
+  }
+
+  // =========================================================
+  // View: Progress Overview
+  // =========================================================
+  function renderProgress(root) {
+    const benefits = getEnrichedBenefits();
+    const eligible = benefits.filter(b => b.match.eligible);
+    const totalAnnual = eligible.reduce((s, b) => s + b.valueAnnual, 0);
+    const verifiedDocs = state.documents.filter(d => d.status === "verified").length;
+    const docPct = Math.round((verifiedDocs / Math.max(1, state.documents.length)) * 100);
+    const approvedApps = state.applications.filter(a => a.status === "approved").length;
+    const appPct = state.applications.length
+      ? Math.round((approvedApps / state.applications.length) * 100)
+      : 0;
+    const eligPct = state.quizCompleted ? 100 : 40;
+    const overallPct = Math.round((docPct + appPct + eligPct) / 3);
+
+    const claimedValue = state.applications
+      .filter(a => a.status === "approved")
+      .reduce((sum, a) => sum + (DATA.benefits.find(b => b.id === a.benefitId)?.valueAnnual || 0), 0);
+
+    const milestones = [
+      { label: "Profile & Eligibility Check", detail: state.quizCompleted ? "Completed — matches up to date" : "Finish quick 3-step quiz", pct: eligPct, nav: "eligibility", tone: "blue" },
+      { label: "Documents Verified", detail: `${verifiedDocs} of ${state.documents.length} required files verified`, pct: docPct, nav: "wallet", tone: "green" },
+      { label: "Applications Approved", detail: `${approvedApps} of ${state.applications.length} active applications approved`, pct: appPct, nav: "activities", tone: "violet" }
+    ];
+
+    const categoryRows = DATA.categories
+      .filter(c => c.id !== "all")
+      .map(cat => {
+        const allInCat = benefits.filter(b => b.category === cat.id);
+        const eligInCat = allInCat.filter(b => b.match.eligible).length;
+        const pct = allInCat.length ? Math.round((eligInCat / allInCat.length) * 100) : 0;
+        return { label: cat.label, eligInCat, total: allInCat.length, pct };
+      });
+
+    root.innerHTML = `
+      <section class="hero-banner" aria-label="Overall progress summary">
+        <div class="hero-content">
+          <div class="verified-pill">
+            ${ICONS.shield}
+            <span>Overall Readiness: ${overallPct}%</span>
+          </div>
+          <h2>You're ${overallPct}% through unlocking your student benefits.</h2>
+          <p>Keep verifying documents and completing applications to maximize your ${formatCurrency(totalAnnual)} in estimated annual student savings.</p>
+          <div class="hero-actions">
+            <button class="btn hero-btn-primary" data-nav="explore">
+              ${ICONS.award}
+              <span>Browse Student Benefits</span>
+            </button>
+            <button class="btn hero-btn-ghost" data-nav="wallet">
+              ${ICONS.upload}
+              <span>Upload Documents</span>
+            </button>
+          </div>
+        </div>
+        <div class="hero-savings-box">
+          <span>Approved Savings</span>
+          <strong class="tabular">${formatCurrency(claimedValue)}</strong>
+          <small>of ${formatCurrency(totalAnnual)} eligible / yr</small>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Progress metrics">
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Eligible Benefits</span><span class="kpi-icon tone-blue">${ICONS.award}</span></div>
+          <div class="kpi-value tabular">${eligible.length}</div>
+          <div class="kpi-sub">Matched to your profile</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Docs Verified</span><span class="kpi-icon tone-green">${ICONS.shield}</span></div>
+          <div class="kpi-value tabular">${verifiedDocs}/${state.documents.length}</div>
+          <div class="kpi-sub">${docPct}% complete</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Apps Approved</span><span class="kpi-icon tone-violet">${ICONS.checkCircle}</span></div>
+          <div class="kpi-value tabular">${approvedApps}/${state.applications.length}</div>
+          <div class="kpi-sub">${appPct}% approval rate</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Saved Benefits</span><span class="kpi-icon tone-amber">${ICONS.bookmark}</span></div>
+          <div class="kpi-value tabular">${state.savedIds.length}</div>
+          <div class="kpi-sub">Bookmarked for later</div>
+        </div>
+      </section>
+
+      <section class="dashboard-split">
+        <div class="card card-pad">
+          <div class="section-header" style="margin-bottom:14px">
+            <div>
+              <h2>Milestone Checklist</h2>
+              <p>Complete each area to speed up approvals</p>
+            </div>
+          </div>
+          <div class="stack-list" style="gap:16px">
+            ${milestones.map(m => `
+              <div class="progress-item">
+                <div class="progress-item-top">
+                  <div>
+                    <strong>${escapeHtml(m.label)}</strong>
+                    <small class="muted-sm">${escapeHtml(m.detail)}</small>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <span class="badge badge-neutral tabular">${m.pct}%</span>
+                    <button class="btn btn-secondary btn-sm" data-nav="${m.nav}" type="button">Open</button>
+                  </div>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width:${m.pct}%"></div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-header" style="margin-bottom:14px">
+            <div>
+              <h2>Eligibility by Category</h2>
+              <p>Matched programs per benefit area</p>
+            </div>
+          </div>
+          <div class="stack-list" style="gap:14px">
+            ${categoryRows.map(c => `
+              <div class="progress-item">
+                <div class="progress-item-top">
+                  <span style="font-size:0.88rem;font-weight:600">${escapeHtml(c.label)}</span>
+                  <small class="muted-sm tabular">${c.eligInCat}/${c.total} matched</small>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width:${c.pct}%"></div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   // Master View Renderer + Delegated Events
   function renderView() {
     const root = document.getElementById("main-content");
-    if (currentView === "dashboard") renderDashboard(root);
+    if (currentView === "progress" || currentView === "dashboard") renderProgress(root);
     else if (currentView === "explore") renderExplore(root);
     else if (currentView === "eligibility") renderEligibility(root);
+    else if (currentView === "activities") renderActivities(root);
     else if (currentView === "applications") renderApplications(root);
     else if (currentView === "wallet") renderWallet(root);
     else if (currentView === "support") renderSupport(root);
