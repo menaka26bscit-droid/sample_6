@@ -146,6 +146,19 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
+        const notifications = Array.isArray(parsed.notifications) ? parsed.notifications : [];
+        DATA.defaultNotifications.forEach(defaultNotification => {
+          const existing = notifications.find(notification => notification.id === defaultNotification.id);
+          if (existing) {
+            existing.type = existing.type || defaultNotification.type || "update";
+            existing.benefitId = existing.benefitId || defaultNotification.benefitId;
+          } else {
+            notifications.push(structuredClone(defaultNotification));
+          }
+        });
+        notifications.forEach(notification => {
+          if (!["update", "reminder", "new-benefit"].includes(notification.type)) notification.type = "update";
+        });
         return {
           theme: parsed.theme || "light",
           profile: { ...DATA.defaultProfile, ...(parsed.profile || {}) },
@@ -155,7 +168,7 @@
             : [],
           applications: Array.isArray(parsed.applications) ? parsed.applications : structuredClone(DATA.defaultApplications),
           documents: Array.isArray(parsed.documents) ? parsed.documents : structuredClone(DATA.defaultDocuments),
-          notifications: Array.isArray(parsed.notifications) ? parsed.notifications : structuredClone(DATA.defaultNotifications),
+          notifications,
           tickets: Array.isArray(parsed.tickets) ? parsed.tickets : structuredClone(DATA.defaultTickets),
           quizCompleted: Boolean(parsed.quizCompleted),
           learningActivity: normalizeLearningActivity(parsed.learningActivity)
@@ -183,6 +196,8 @@
   let exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
   let appStatusTab = "all";
   let activityFilter = "all";
+  let notificationTypeFilter = "all";
+  let notificationUnreadOnly = false;
   let learningActivity = state.learningActivity;
   let faqQuery = "";
   let openFaqIndex = 0;
@@ -478,6 +493,7 @@
       body: "Your Eduvia session token has been cleared from this device.",
       time: "Just now",
       unread: false,
+      type: "update",
       target: "login"
     });
     saveState();
@@ -522,6 +538,10 @@
     const unreadCount = state.notifications.filter(n => n.unread).length;
     const badge = document.getElementById("notif-badge");
     badge.hidden = unreadCount === 0;
+    document.getElementById("notif-toggle").setAttribute(
+      "aria-label",
+      unreadCount ? `Open notifications, ${unreadCount} unread` : "Open notifications"
+    );
 
     const meta = VIEW_META[currentView] || VIEW_META.explore;
     document.getElementById("page-title").textContent = meta.title;
@@ -1462,6 +1482,7 @@
           body: `Reference ${app.ref} was updated on ${app.updatedAt}.`,
           time: "Just now",
           unread: true,
+          type: "update",
           target: "applications"
         });
         saveState();
@@ -2048,13 +2069,60 @@
 
   function renderNotifList() {
     const container = document.getElementById("notif-list");
-    container.innerHTML = state.notifications.map(n => `
-      <button class="notif-item ${n.unread ? "is-unread" : ""}" type="button" data-notif-id="${n.id}" data-notif-target="${n.target || "dashboard"}">
-        <strong>${escapeHtml(n.title)}</strong>
-        <p>${escapeHtml(n.body)}</p>
-        <small>${escapeHtml(n.time)}</small>
-      </button>
-    `).join("");
+    const typeLabels = { update: "Important update", reminder: "Reminder", "new-benefit": "New benefit" };
+    const filters = [
+      ["all", "All"],
+      ["update", "Updates"],
+      ["reminder", "Reminders"],
+      ["new-benefit", "New benefits"]
+    ];
+    const filtered = state.notifications.filter(item =>
+      (notificationTypeFilter === "all" || item.type === notificationTypeFilter) &&
+      (!notificationUnreadOnly || item.unread)
+    );
+
+    container.innerHTML = `
+      <div class="notif-controls">
+        <div class="chips-row" role="group" aria-label="Filter notifications by type">
+          ${filters.map(([type, label]) => `
+            <button class="chip ${notificationTypeFilter === type ? "is-active" : ""}" type="button" data-notif-filter="${type}" aria-pressed="${notificationTypeFilter === type}">${label}</button>
+          `).join("")}
+        </div>
+        <label class="notif-unread-toggle">
+          <input id="notif-unread-only" type="checkbox" ${notificationUnreadOnly ? "checked" : ""} />
+          <span>Unread only</span>
+        </label>
+      </div>
+      <p class="notif-results-count">Showing ${filtered.length} of ${state.notifications.length} notifications</p>
+      ${filtered.length ? filtered.map(n => `
+        <button class="notif-item ${n.unread ? "is-unread" : ""}" type="button" data-notif-id="${escapeHtml(n.id)}" aria-label="${escapeHtml(n.title)}${n.unread ? ", unread" : ""}">
+          <span class="notif-item-heading">
+            <strong>${escapeHtml(n.title)}</strong>
+            <span class="badge ${n.type === "reminder" ? "badge-warning" : n.type === "new-benefit" ? "badge-success" : "badge-primary"}">${typeLabels[n.type] || "Update"}</span>
+          </span>
+          <p>${escapeHtml(n.body)}</p>
+          <small>${escapeHtml(n.time || "Recently")}${n.unread ? " · Unread" : ""}</small>
+        </button>
+      `).join("") : `
+        <div class="notif-empty">
+          <span class="activity-icon tone-blue">${ICONS.checkCircle}</span>
+          <strong>${notificationUnreadOnly ? "You're all caught up" : "No notifications in this category"}</strong>
+          <p>${notificationUnreadOnly ? "There are no unread notifications right now." : "Updates, reminders, and new benefits will appear here."}</p>
+        </div>
+      `}
+    `;
+
+    container.querySelectorAll("[data-notif-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        notificationTypeFilter = btn.dataset.notifFilter;
+        renderNotifList();
+      });
+    });
+
+    document.getElementById("notif-unread-only").addEventListener("change", event => {
+      notificationUnreadOnly = event.target.checked;
+      renderNotifList();
+    });
 
     container.querySelectorAll("[data-notif-id]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -2063,9 +2131,17 @@
         saveState();
         syncChrome();
         closeNotifs();
-        navigate(btn.dataset.notifTarget);
+        if (item?.benefitId) {
+          navigate("explore");
+          openBenefitModal(item.benefitId);
+        } else {
+          navigate(item?.target || "dashboard");
+        }
       });
     });
+
+    const markAllReadButton = document.getElementById("mark-all-read");
+    if (markAllReadButton) markAllReadButton.hidden = !state.notifications.some(item => item.unread);
   }
 
   function toggleSave(benefitId) {
@@ -2905,6 +2981,7 @@
         body: `Account created and signed in for ${school}.`,
         time: "Just now",
         unread: true,
+        type: "update",
         target: "explore"
       });
       saveState();

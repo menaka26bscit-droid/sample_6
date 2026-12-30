@@ -523,6 +523,7 @@ window.EDUVIA_DATA = {
       body: "Priority review closes Jan 15, 2027. Your application is currently under review.",
       time: "2 hours ago",
       unread: true,
+      type: "reminder",
       target: "applications"
     },
     {
@@ -531,6 +532,7 @@ window.EDUVIA_DATA = {
       body: "Congratulations! Your Spring 2027 digital transit pass is ready in your Wallet.",
       time: "1 day ago",
       unread: true,
+      type: "update",
       target: "wallet"
     },
     {
@@ -539,7 +541,18 @@ window.EDUVIA_DATA = {
       body: "Upload Proof of Residency to unlock FreshStart Food Stipend and Housing Bridge Grant.",
       time: "3 days ago",
       unread: false,
+      type: "reminder",
       target: "wallet"
+    },
+    {
+      id: "n-4",
+      title: "New benefit: Emergency Housing Bridge Grant",
+      body: "A new housing support option is available. Review its eligibility criteria, required documents, and application steps.",
+      time: "Today",
+      unread: true,
+      type: "new-benefit",
+      target: "explore",
+      benefitId: "ben-rent-relief"
     }
   ],
 
