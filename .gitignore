@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+eduvia.sqlite3
+eduvia.sqlite3-shm
+eduvia.sqlite3-wal

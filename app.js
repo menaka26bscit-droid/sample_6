@@ -140,6 +140,21 @@
     };
   }
 
+  function createFreshStudentState(profile = DATA.defaultProfile) {
+    return {
+      theme: "light",
+      profile: { ...DATA.defaultProfile, ...profile },
+      savedIds: ["ben-tech-bundle", "ben-meal-voucher"],
+      savedInfo: [],
+      applications: structuredClone(DATA.defaultApplications),
+      documents: structuredClone(DATA.defaultDocuments),
+      notifications: structuredClone(DATA.defaultNotifications),
+      tickets: structuredClone(DATA.defaultTickets),
+      quizCompleted: true,
+      learningActivity: createLearningActivityState()
+    };
+  }
+
   // Load persisted state
   function loadState() {
     try {
@@ -209,6 +224,28 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
+    if (databaseAvailable && currentSession?.database) {
+      const session = currentSession;
+      const snapshot = JSON.parse(JSON.stringify(state));
+      stateSyncQueue = stateSyncQueue
+        .catch(() => {})
+        .then(() => apiRequest("/state", { method: "PUT", token: session.token, body: snapshot }))
+        .catch(error => console.error("Could not sync Eduvia state to the database:", error.message));
+    }
+  }
+
+  async function apiRequest(path, { method = "GET", token, body } = {}) {
+    const headers = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || `Database request failed (${response.status}).`);
+    return payload;
   }
 
   function escapeHtml(str) {
@@ -479,12 +516,62 @@
   }
 
   let currentSession = loadSession();
+  let databaseAvailable = false;
+  let stateSyncQueue = Promise.resolve();
+
+  async function probeDatabase() {
+    try {
+      const response = await fetch("/api/health", { cache: "no-store" });
+      const result = await response.json();
+      databaseAvailable = response.ok && result.ok === true && result.database === "sqlite";
+    } catch (_) {
+      databaseAvailable = false;
+    }
+    return databaseAvailable;
+  }
+
+  const databaseReady = probeDatabase();
+
+  function installDatabaseSession(result, remember) {
+    const session = {
+      email: result.email.toLowerCase(),
+      token: result.token,
+      issuedAt: Date.now(),
+      expiresAt: result.expiresAt,
+      remember: Boolean(remember),
+      database: true
+    };
+    clearSessionStorage();
+    try {
+      (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(session));
+    } catch (_) {}
+    currentSession = session;
+  }
+
+  async function hydrateDatabaseState(profile) {
+    const remote = await apiRequest("/state", { token: currentSession.token });
+    if (remote.state && typeof remote.state === "object") {
+      state = {
+        ...state,
+        ...remote.state,
+        profile: { ...DATA.defaultProfile, ...(remote.profile || {}), ...(remote.state.profile || {}) }
+      };
+    } else {
+      state = createFreshStudentState(profile || remote.profile || DATA.defaultProfile);
+    }
+    state.learningActivity = normalizeLearningActivity(state.learningActivity);
+    learningActivity = state.learningActivity;
+    saveState();
+  }
 
   function isAuthenticated() {
     return Boolean(currentSession && currentSession.token && Date.now() <= currentSession.expiresAt);
   }
 
   function logoutUser() {
+    if (databaseAvailable && currentSession?.database) {
+      apiRequest("/logout", { method: "POST", token: currentSession.token, body: {} }).catch(() => {});
+    }
     clearSessionStorage();
     currentSession = null;
     state.notifications.unshift({
@@ -2761,7 +2848,7 @@
             <li>${ICONS.checkCircle}<span>Free 1-on-1 advisor support for grants and deadline alerts</span></li>
           </ul>
           <div style="padding-top:14px;border-top:1px solid rgba(255,255,255,0.16);font-size:0.8rem;color:rgba(219,234,254,0.82)">
-            Prototype privacy note: Account details are saved locally in your browser. Passwords are validated in-memory and never stored.
+            ${databaseAvailable ? "Student accounts and progress are saved in the connected SQLite database." : "Start the Eduvia server to store student accounts and progress in SQLite. Standalone mode uses this browser's local storage."}
           </div>
         </aside>
 
@@ -2960,19 +3047,31 @@
         studentId: state.profile.studentId || ("EDV-2026-" + Math.floor(10000 + Math.random() * 89999))
       };
 
-      // Hash password with fresh per-user salt (never store plaintext password)
-      const salt = randomHex(16);
-      const hash = await hashPassword(pw, salt);
-      const accounts = loadAccounts();
-      accounts[email] = {
-        email,
-        salt,
-        hash,
-        createdAt: formatToday(),
-        profile: newProfile
-      };
-      saveAccounts(accounts);
-      createSession(email, false);
+      if (await databaseReady) {
+        try {
+          const result = await apiRequest("/register", {
+            method: "POST",
+            body: { email, password: pw, profile: newProfile, remember: false }
+          });
+          installDatabaseSession(result, false);
+          await hydrateDatabaseState(result.profile);
+        } catch (error) {
+          setErr("err-email", "reg-email", error.message);
+          showToast("Account could not be saved to the database");
+          return;
+        }
+      } else {
+        const salt = randomHex(16);
+        const hash = await hashPassword(pw, salt);
+        const accounts = loadAccounts();
+        if (accounts[email]) {
+          setErr("err-email", "reg-email", "An account already exists for that email.");
+          return;
+        }
+        accounts[email] = { email, salt, hash, createdAt: formatToday(), profile: newProfile };
+        saveAccounts(accounts);
+        createSession(email, false);
+      }
 
       state.profile = newProfile;
       state.notifications.unshift({
@@ -3028,14 +3127,14 @@
             <strong style="font-size:1.1rem">Protected Sign In</strong>
           </div>
           <h2>Safe, reliable access to your student benefits.</h2>
-          <p>Your login uses salted SHA-256 password hashing, random session tokens with expiration, and automatic brute-force lockout protection.</p>
+          <p>${databaseAvailable ? "Your login is checked by the connected server, and student progress is saved in its SQLite database." : "Start the Eduvia server to use database-backed student accounts and progress. Standalone mode uses this browser's local storage."}</p>
           <ul class="register-perks">
-            <li>${ICONS.checkCircle}<span>Zero plaintext password storage anywhere in your browser</span></li>
-            <li>${ICONS.checkCircle}<span>Auto-expiring session tokens (2h standard / 7d remembered)</span></li>
-            <li>${ICONS.checkCircle}<span>Rate-limited login attempts with 30-second cooldown</span></li>
+            <li>${ICONS.checkCircle}<span>${databaseAvailable ? "Passwords are stored as salted PBKDF2 hashes" : "Standalone fallback keeps account credentials in browser-local storage"}</span></li>
+            <li>${ICONS.checkCircle}<span>Server sessions expire after 2 hours, or 7 days when remembered</span></li>
+            <li>${ICONS.checkCircle}<span>${databaseAvailable ? "Activities, quiz results, bookmarks, and progress sync with your account" : "Run the local server to sync activities, results, bookmarks, and progress"}</span></li>
           </ul>
           <div style="padding-top:14px;border-top:1px solid rgba(255,255,255,0.16);font-size:0.8rem;color:rgba(219,234,254,0.82)">
-            Security note: This frontend prototype simulates authentication locally. For production, pair with HTTPS, HttpOnly cookies, and server-side Argon2/bcrypt verification.
+            The included server binds to this device by default. Public hosting needs HTTPS and production database and session configuration.
           </div>
         </aside>
 
@@ -3116,7 +3215,6 @@
 
     document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await ensureDemoAccount();
       const email = document.getElementById("login-email").value.trim().toLowerCase();
       const pw = document.getElementById("login-password").value;
       const remember = document.getElementById("login-remember").checked;
@@ -3134,6 +3232,18 @@
         return;
       }
 
+      if (await databaseReady) {
+        try {
+          const result = await apiRequest("/login", { method: "POST", body: { email, password: pw, remember } });
+          installDatabaseSession(result, remember);
+          await hydrateDatabaseState(result.profile);
+        } catch (error) {
+          genErr.textContent = error.message;
+          genErr.hidden = false;
+          return;
+        }
+      } else {
+      await ensureDemoAccount();
       const accounts = loadAccounts();
       const acct = accounts[email];
       const computed = acct ? await hashPassword(pw, acct.salt) : "";
@@ -3160,6 +3270,8 @@
         state.profile = { ...state.profile, ...acct.profile };
       }
       saveState();
+      }
+      saveLockState({ attempts: 0, until: 0 });
       syncChrome();
       showToast(`Welcome back, ${state.profile.name.split(" ")[0]}!`);
       navigate("explore");
@@ -3305,11 +3417,30 @@
     }
   });
 
-  // Initialize from hash if present & seed demo account
-  ensureDemoAccount();
-  const initialHash = window.location.hash.replace("#", "");
-  if (VIEW_META[initialHash]) currentView = initialHash;
-  syncChrome();
-  renderView();
-  showSplash();
+  async function initializeApplication() {
+    const databaseConnected = await databaseReady;
+    if (databaseConnected && currentSession && !currentSession.database) {
+      clearSessionStorage();
+      currentSession = null;
+    }
+    if (databaseConnected && currentSession?.database) {
+      try {
+        await hydrateDatabaseState(state.profile);
+      } catch (_) {
+        clearSessionStorage();
+        currentSession = null;
+      }
+    } else if (!databaseConnected && currentSession?.database) {
+      clearSessionStorage();
+      currentSession = null;
+    }
+    if (!databaseConnected) await ensureDemoAccount();
+    const initialHash = window.location.hash.replace("#", "");
+    if (VIEW_META[initialHash]) currentView = initialHash;
+    syncChrome();
+    renderView();
+    showSplash();
+  }
+
+  initializeApplication();
 })();
