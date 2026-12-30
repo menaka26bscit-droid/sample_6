@@ -1,0 +1,1480 @@
+/* =========================================================
+   Eduvia — Student Benefits Assistance Platform
+   Application Logic & Interactive Views
+   ========================================================= */
+
+(() => {
+  const DATA = window.EDUVIA_DATA;
+  const STORAGE_KEY = "eduvia_state_v1";
+
+  // Crisp inline SVG icon library
+  const ICONS = {
+    award: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M8.5 13L7 22l5-2.5L17 22l-1.5-9"/></svg>`,
+    bus: `<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v2M16 18v2"/><circle cx="8" cy="14.5" r="0.9" fill="currentColor"/><circle cx="16" cy="14.5" r="0.9" fill="currentColor"/></svg>`,
+    laptop: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>`,
+    utensils: `<svg viewBox="0 0 24 24"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M19 3c-2.2 0-4 2.5-4 6v4h4v8"/></svg>`,
+    heart: `<svg viewBox="0 0 24 24"><path d="M12 20.5s-7-4.5-9-9.2C1.6 7.5 3.8 4 7.3 4c2 0 3.6 1 4.7 2.5C13.1 5 14.7 4 16.7 4c3.5 0 5.7 3.5 4.3 7.3-2 4.7-9 9.2-9 9.2z"/></svg>`,
+    briefcase: `<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>`,
+    home: `<svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/><path d="M9 21.5V13h6v8.5"/></svg>`,
+    cpu: `<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>`,
+    certificate: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6"/><circle cx="17" cy="14" r="2.5"/></svg>`,
+    bike: `<svg viewBox="0 0 24 24"><circle cx="6.5" cy="16.5" r="3.5"/><circle cx="17.5" cy="16.5" r="3.5"/><path d="M6.5 16.5L10 9h4l3.5 7.5M10 9l-1-3h3"/></svg>`,
+    activity: `<svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 7-4-14-3 7H2"/></svg>`,
+    book: `<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22.5v-17z"/><path d="M6.5 17H20"/></svg>`,
+    bookmark: `<svg viewBox="0 0 24 24"><path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-3.8L6 21V4z"/></svg>`,
+    search: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
+    check: `<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>`,
+    checkCircle: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.3 2.3 4.8-5"/></svg>`,
+    clock: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>`,
+    chevronDown: `<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`,
+    file: `<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>`,
+    upload: `<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>`,
+    shield: `<svg viewBox="0 0 24 24"><path d="M12 2l7 3.2v6c0 4.8-3 8.9-7 10.8-4-1.9-7-6-7-10.8v-6L12 2z"/><path d="M9 12l2 2 4-4"/></svg>`,
+    sparkles: `<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.9L18.7 9.7l-4.9 1.8L12 16.4l-1.8-4.9-4.9-1.8 4.9-1.8L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>`,
+    phone: `<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 19a19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.6 1.9z"/></svg>`,
+    wallet: `<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>`,
+    arrowRight: `<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`,
+    plus: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
+    calendar: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`
+  };
+
+  const VIEW_META = {
+    dashboard: { title: "Dashboard", subtitle: "Track eligible aid, perks, and deadlines in one place" },
+    explore: { title: "Explore Benefits", subtitle: "Browse grants, discounts, transit, housing, and wellness perks" },
+    eligibility: { title: "Eligibility Check", subtitle: "Answer 3 quick steps to personalize your student benefit matches" },
+    applications: { title: "Applications", subtitle: "Monitor submissions, upload notes, and track approvals" },
+    wallet: { title: "ID & Documents", subtitle: "Digital student benefit card and verification vault" },
+    support: { title: "Help Center", subtitle: "FAQs, emergency aid lines, and 1-on-1 advisor requests" }
+  };
+
+  const STATUS_META = {
+    draft: { label: "Draft", badge: "badge-neutral", step: 0, next: "submitted", nextLabel: "Submit Application" },
+    submitted: { label: "Submitted", badge: "badge-primary", step: 1, next: "review", nextLabel: "Simulate Review" },
+    review: { label: "Under Review", badge: "badge-warning", step: 2, next: "approved", nextLabel: "Simulate Approval" },
+    approved: { label: "Approved", badge: "badge-success", step: 3, next: null, nextLabel: null }
+  };
+
+  // Load persisted state
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          theme: parsed.theme || "light",
+          profile: { ...DATA.defaultProfile, ...(parsed.profile || {}) },
+          savedIds: Array.isArray(parsed.savedIds) ? parsed.savedIds : ["ben-tech-bundle", "ben-meal-voucher"],
+          applications: Array.isArray(parsed.applications) ? parsed.applications : structuredClone(DATA.defaultApplications),
+          documents: Array.isArray(parsed.documents) ? parsed.documents : structuredClone(DATA.defaultDocuments),
+          notifications: Array.isArray(parsed.notifications) ? parsed.notifications : structuredClone(DATA.defaultNotifications),
+          tickets: Array.isArray(parsed.tickets) ? parsed.tickets : structuredClone(DATA.defaultTickets),
+          quizCompleted: Boolean(parsed.quizCompleted)
+        };
+      }
+    } catch (_) {
+      // ignore corrupted storage
+    }
+    return {
+      theme: "light",
+      profile: structuredClone(DATA.defaultProfile),
+      savedIds: ["ben-tech-bundle", "ben-meal-voucher"],
+      applications: structuredClone(DATA.defaultApplications),
+      documents: structuredClone(DATA.defaultDocuments),
+      notifications: structuredClone(DATA.defaultNotifications),
+      tickets: structuredClone(DATA.defaultTickets),
+      quizCompleted: true
+    };
+  }
+
+  let state = loadState();
+  let currentView = "dashboard";
+  let exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
+  let appStatusTab = "all";
+  let faqQuery = "";
+  let openFaqIndex = 0;
+  let wizardStep = 0;
+  let wizardDraft = { ...state.profile };
+  let showWizardResults = false;
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function getInitials(name) {
+    const parts = (name || "S").trim().split(/\s+/);
+    return (parts[0]?.[0] || "S") + (parts[1]?.[0] || "");
+  }
+
+  function formatCurrency(val) {
+    return "$" + Number(val || 0).toLocaleString("en-US");
+  }
+
+  function formatToday() {
+    return new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function showToast(message) {
+    const region = document.getElementById("toast-region");
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.innerHTML = `<span style="display:grid;place-items:center;color:#34d399">${ICONS.checkCircle}</span><span>${escapeHtml(message)}</span>`;
+    region.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = "0";
+      el.style.transform = "translateY(8px)";
+      el.style.transition = "all 0.2s ease";
+      setTimeout(() => el.remove(), 220);
+    }, 2800);
+  }
+
+  // Dynamic match score calculation
+  function computeMatch(benefit, profile = state.profile) {
+    const rules = benefit.rules || {};
+    let score = 62;
+    let totalChecks = 0;
+    let passedChecks = 0;
+
+    if (rules.levels) {
+      totalChecks++;
+      if (rules.levels.includes(profile.level)) { passedChecks++; score += 12; } else score -= 18;
+    }
+    if (rules.income) {
+      totalChecks++;
+      if (rules.income.includes(profile.incomeTier)) { passedChecks++; score += 14; } else score -= 15;
+    }
+    if (rules.enrollment) {
+      totalChecks++;
+      if (rules.enrollment.includes(profile.enrollment)) { passedChecks++; score += 8; } else score -= 10;
+    }
+    if (rules.housing) {
+      totalChecks++;
+      if (rules.housing.includes(profile.housing)) { passedChecks++; score += 10; } else score -= 12;
+    }
+    if (rules.commute) {
+      totalChecks++;
+      if (rules.commute.includes(profile.commute)) { passedChecks++; score += 10; } else score -= 8;
+    }
+    if (rules.requiresFirstGen) {
+      totalChecks++;
+      if (profile.firstGen) { passedChecks++; score += 15; } else score -= 35;
+    } else if (rules.bonusFirstGen && profile.firstGen) {
+      score += 6;
+    }
+
+    score = Math.max(40, Math.min(99, score));
+    const eligible = score >= 72;
+    return { score, eligible, passedChecks, totalChecks };
+  }
+
+  function getEnrichedBenefits(profile = state.profile) {
+    return DATA.benefits.map(b => ({
+      ...b,
+      match: computeMatch(b, profile),
+      isSaved: state.savedIds.includes(b.id),
+      application: state.applications.find(a => a.benefitId === b.id) || null
+    }));
+  }
+
+  function getEligibleAnnualTotal(profile = state.profile) {
+    return getEnrichedBenefits(profile)
+      .filter(b => b.match.eligible)
+      .reduce((sum, b) => sum + b.valueAnnual, 0);
+  }
+
+  // Sync theme, header, profile chips, and badges
+  function syncChrome() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    const initials = getInitials(state.profile.name).toUpperCase();
+    document.getElementById("sidebar-avatar").textContent = initials;
+    document.getElementById("top-avatar").textContent = initials;
+    document.getElementById("sidebar-name").textContent = state.profile.name;
+    document.getElementById("sidebar-school").textContent = `${state.profile.school} · ${state.profile.year}`;
+
+    const eligibleCount = getEnrichedBenefits().filter(b => b.match.eligible).length;
+    document.getElementById("nav-benefits-count").textContent = eligibleCount;
+    document.getElementById("nav-apps-count").textContent = state.applications.length;
+
+    const unreadCount = state.notifications.filter(n => n.unread).length;
+    const badge = document.getElementById("notif-badge");
+    badge.hidden = unreadCount === 0;
+
+    const meta = VIEW_META[currentView] || VIEW_META.dashboard;
+    document.getElementById("page-title").textContent = meta.title;
+    document.getElementById("page-subtitle").textContent = meta.subtitle;
+
+    document.querySelectorAll("[data-nav]").forEach(btn => {
+      if (btn.classList.contains("nav-item") || btn.classList.contains("bottom-nav-item")) {
+        btn.classList.toggle("is-active", btn.dataset.nav === currentView);
+      }
+    });
+  }
+
+  function navigate(view) {
+    if (!VIEW_META[view]) view = "dashboard";
+    currentView = view;
+    if (view === "eligibility") {
+      wizardDraft = { ...state.profile };
+      showWizardResults = false;
+      wizardStep = 0;
+    }
+    if (window.location.hash !== `#${view}`) {
+      history.replaceState(null, "", `#${view}`);
+    }
+    syncChrome();
+    renderView();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Reusable benefit card HTML
+  function renderBenefitCard(b) {
+    const matchClass = b.match.score >= 85 ? "badge-success" : b.match.score >= 72 ? "badge-primary" : "badge-neutral";
+    const appBadge = b.application
+      ? `<span class="badge ${STATUS_META[b.application.status].badge}">${STATUS_META[b.application.status].label}</span>`
+      : "";
+    return `
+      <article class="benefit-card">
+        <div class="benefit-head">
+          <div class="benefit-provider-row">
+            <div class="benefit-icon tone-${b.tone}">${ICONS[b.icon] || ICONS.award}</div>
+            <div style="min-width:0">
+              <small>${escapeHtml(b.provider)}</small>
+              <h3 class="benefit-title">${escapeHtml(b.title)}</h3>
+            </div>
+          </div>
+          <button class="bookmark-btn ${b.isSaved ? "is-saved" : ""}" data-toggle-save="${b.id}" aria-label="${b.isSaved ? "Remove from saved" : "Save benefit"}" title="${b.isSaved ? "Saved" : "Save benefit"}">
+            ${ICONS.bookmark}
+          </button>
+        </div>
+
+        <p class="benefit-desc">${escapeHtml(b.description)}</p>
+
+        <div class="benefit-meta-row">
+          <span class="badge ${matchClass}">${b.match.score}% match</span>
+          <span class="badge badge-neutral">${escapeHtml(DATA.categories.find(c => c.id === b.category)?.label || b.category)}</span>
+          ${appBadge}
+        </div>
+
+        <div class="benefit-footer">
+          <div>
+            <div class="benefit-value tabular">${escapeHtml(b.valueLabel)}</div>
+            <div class="deadline-text ${b.urgent ? "urgent" : ""}">
+              <span style="width:13px;height:13px;display:inline-flex">${ICONS.clock}</span>
+              <span>${b.deadline ? `Due ${escapeHtml(b.deadlineLabel)}` : "Rolling enrollment"}</span>
+            </div>
+          </div>
+          <button class="btn btn-soft btn-sm" data-open-benefit="${b.id}">Details</button>
+        </div>
+      </article>
+    `;
+  }
+
+  // =========================================================
+  // View: Dashboard
+  // =========================================================
+  function renderDashboard(root) {
+    const benefits = getEnrichedBenefits();
+    const eligible = benefits.filter(b => b.match.eligible);
+    const totalAnnual = eligible.reduce((s, b) => s + b.valueAnnual, 0);
+    const topMatches = [...benefits].sort((a, b) => b.match.score - a.match.score).slice(0, 4);
+    const upcomingDeadlines = benefits
+      .filter(b => b.deadline)
+      .sort((a, b) => a.deadline.localeCompare(b.deadline))
+      .slice(0, 4);
+    const activeApps = state.applications.slice(0, 3);
+    const verifiedDocs = state.documents.filter(d => d.status === "verified").length;
+    const firstName = escapeHtml((state.profile.name || "Student").split(" ")[0]);
+
+    root.innerHTML = `
+      <section class="hero-banner" aria-label="Welcome summary">
+        <div class="hero-content">
+          <div class="verified-pill">
+            ${ICONS.shield}
+            <span>${state.profile.verified ? "Verified Student" : "Verification Pending"} · ${escapeHtml(state.profile.school)}</span>
+          </div>
+          <h2>Good to see you, ${firstName}. You qualify for ${eligible.length} student benefits.</h2>
+          <p>Review your matched grants, transit passes, software credits, and upcoming deadlines tailored to your ${escapeHtml(state.profile.major)} profile.</p>
+          <div class="hero-actions">
+            <button class="btn hero-btn-primary" data-nav="explore">
+              ${ICONS.search}
+              <span>Explore All Benefits</span>
+            </button>
+            <button class="btn hero-btn-ghost" data-nav="eligibility">
+              ${ICONS.sparkles}
+              <span>Retake Eligibility Check</span>
+            </button>
+          </div>
+        </div>
+        <div class="hero-savings-box">
+          <span>Estimated Annual Value</span>
+          <strong class="tabular">${formatCurrency(totalAnnual)}</strong>
+          <small>Based on ${eligible.length} matched programs</small>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Key metrics">
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Eligible Benefits</span>
+            <span class="kpi-icon tone-blue">${ICONS.award}</span>
+          </div>
+          <div class="kpi-value tabular">${eligible.length}</div>
+          <div class="kpi-sub">Out of ${benefits.length} active programs</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Active Applications</span>
+            <span class="kpi-icon tone-violet">${ICONS.file}</span>
+          </div>
+          <div class="kpi-value tabular">${state.applications.length}</div>
+          <div class="kpi-sub">${state.applications.filter(a => a.status === "approved").length} approved so far</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Upcoming Deadlines</span>
+            <span class="kpi-icon tone-amber">${ICONS.calendar}</span>
+          </div>
+          <div class="kpi-value tabular">${benefits.filter(b => b.urgent).length}</div>
+          <div class="kpi-sub">Priority dates within 30 days</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Documents Verified</span>
+            <span class="kpi-icon tone-green">${ICONS.shield}</span>
+          </div>
+          <div class="kpi-value tabular">${verifiedDocs}/${state.documents.length}</div>
+          <div class="kpi-sub">Ready for faster approvals</div>
+        </div>
+      </section>
+
+      <section aria-label="Quick actions">
+        <div class="quick-actions">
+          <button class="quick-action-btn" data-nav="eligibility">
+            <span class="qa-icon tone-blue">${ICONS.sparkles}</span>
+            <span><strong>Eligibility Quiz</strong><small>Update matches in 60s</small></span>
+          </button>
+          <button class="quick-action-btn" data-nav="wallet">
+            <span class="qa-icon tone-green">${ICONS.upload}</span>
+            <span><strong>Upload Docs</strong><small>${state.documents.length - verifiedDocs} items remaining</small></span>
+          </button>
+          <button class="quick-action-btn" data-nav="wallet">
+            <span class="qa-icon tone-violet">${ICONS.wallet}</span>
+            <span><strong>Student ID Card</strong><small>Instant verification QR</small></span>
+          </button>
+          <button class="quick-action-btn" data-nav="support">
+            <span class="qa-icon tone-amber">${ICONS.phone}</span>
+            <span><strong>Ask an Advisor</strong><small>Free guidance &amp; appeals</small></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="dashboard-split">
+        <div>
+          <div class="section-header">
+            <div>
+              <h2>Recommended For You</h2>
+              <p>Highest-scoring benefits matched to your student profile</p>
+            </div>
+            <button class="btn-link" data-nav="explore">View all →</button>
+          </div>
+          <div class="benefits-grid two-col">
+            ${topMatches.map(renderBenefitCard).join("")}
+          </div>
+        </div>
+
+        <div class="stack-list" style="gap:18px">
+          <div class="card card-pad">
+            <div class="section-header" style="margin-bottom:12px">
+              <div>
+                <h2>Application Tracker</h2>
+                <p>Latest status updates</p>
+              </div>
+              <button class="btn-link" data-nav="applications">Manage</button>
+            </div>
+            <div class="stack-list">
+              ${activeApps.length ? activeApps.map(app => {
+                const ben = DATA.benefits.find(b => b.id === app.benefitId);
+                if (!ben) return "";
+                const st = STATUS_META[app.status];
+                return `
+                  <button class="list-row" style="width:100%;text-align:left" data-nav="applications">
+                    <div class="list-row-main">
+                      <strong>${escapeHtml(ben.title)}</strong>
+                      <small>Ref ${escapeHtml(app.ref)} · ${escapeHtml(app.updatedAt)}</small>
+                    </div>
+                    <span class="badge ${st.badge}">${st.label}</span>
+                  </button>
+                `;
+              }).join("") : `<p class="muted-sm">No active applications yet.</p>`}
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div class="section-header" style="margin-bottom:12px">
+              <div>
+                <h2>Upcoming Deadlines</h2>
+                <p>Don't miss priority aid dates</p>
+              </div>
+            </div>
+            <div class="stack-list">
+              ${upcomingDeadlines.map(b => `
+                <button class="list-row" style="width:100%;text-align:left" data-open-benefit="${b.id}">
+                  <div class="list-row-main">
+                    <strong>${escapeHtml(b.title)}</strong>
+                    <small>${escapeHtml(b.valueLabel)}</small>
+                  </div>
+                  <span class="badge ${b.urgent ? "badge-warning" : "badge-neutral"}">${escapeHtml(b.deadlineLabel)}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  // =========================================================
+  // View: Explore Benefits
+  // =========================================================
+  function renderExplore(root) {
+    let items = getEnrichedBenefits();
+
+    if (exploreFilter.category !== "all") {
+      items = items.filter(b => b.category === exploreFilter.category);
+    }
+    if (exploreFilter.savedOnly) {
+      items = items.filter(b => b.isSaved);
+    }
+    if (exploreFilter.query.trim()) {
+      const q = exploreFilter.query.toLowerCase();
+      items = items.filter(b =>
+        b.title.toLowerCase().includes(q) ||
+        b.provider.toLowerCase().includes(q) ||
+        b.description.toLowerCase().includes(q) ||
+        b.category.toLowerCase().includes(q)
+      );
+    }
+
+    if (exploreFilter.sort === "match") {
+      items.sort((a, b) => b.match.score - a.match.score);
+    } else if (exploreFilter.sort === "value") {
+      items.sort((a, b) => b.valueAnnual - a.valueAnnual);
+    } else if (exploreFilter.sort === "deadline") {
+      items.sort((a, b) => (a.deadline || "9999-12-31").localeCompare(b.deadline || "9999-12-31"));
+    }
+
+    root.innerHTML = `
+      <section class="card filter-panel" aria-label="Filter benefits">
+        <div class="filter-top-row">
+          <div class="search-field">
+            ${ICONS.search}
+            <input type="search" id="explore-search" placeholder="Search by name, provider, or keyword..." value="${escapeHtml(exploreFilter.query)}" aria-label="Search benefits" />
+          </div>
+          <select class="select-field" id="explore-sort" aria-label="Sort benefits">
+            <option value="match" ${exploreFilter.sort === "match" ? "selected" : ""}>Sort: Best Match</option>
+            <option value="value" ${exploreFilter.sort === "value" ? "selected" : ""}>Sort: Highest Value</option>
+            <option value="deadline" ${exploreFilter.sort === "deadline" ? "selected" : ""}>Sort: Deadline Soonest</option>
+          </select>
+          <button class="btn ${exploreFilter.savedOnly ? "btn-primary" : "btn-secondary"} btn-sm" id="toggle-saved-filter" type="button" style="height:42px">
+            ${ICONS.bookmark}
+            <span>Saved (${state.savedIds.length})</span>
+          </button>
+        </div>
+
+        <div class="chips-row" role="group" aria-label="Benefit categories">
+          ${DATA.categories.map(cat => `
+            <button class="chip ${exploreFilter.category === cat.id ? "is-active" : ""}" data-cat="${cat.id}" type="button">
+              ${escapeHtml(cat.label)}
+            </button>
+          `).join("")}
+        </div>
+      </section>
+
+      <div class="section-header" style="margin-bottom:-8px">
+        <p class="muted-sm">Showing <strong>${items.length}</strong> student ${items.length === 1 ? "benefit" : "benefits"}</p>
+        ${(exploreFilter.query || exploreFilter.category !== "all" || exploreFilter.savedOnly)
+          ? `<button class="btn-link" id="reset-explore-filters" type="button">Clear filters</button>`
+          : ""}
+      </div>
+
+      ${items.length
+        ? `<section class="benefits-grid">${items.map(renderBenefitCard).join("")}</section>`
+        : `<section class="card empty-state">
+            ${ICONS.search}
+            <h3>No matching benefits found</h3>
+            <p>Try adjusting your search keywords or switching back to all categories.</p>
+            <button class="btn btn-secondary btn-sm" id="reset-explore-filters" type="button">Reset Filters</button>
+          </section>`
+      }
+    `;
+
+    const searchInput = document.getElementById("explore-search");
+    searchInput.addEventListener("input", (e) => {
+      exploreFilter.query = e.target.value;
+      const pos = e.target.selectionStart;
+      renderExplore(root);
+      const nextInput = document.getElementById("explore-search");
+      nextInput.focus();
+      nextInput.setSelectionRange(pos, pos);
+    });
+
+    document.getElementById("explore-sort").addEventListener("change", (e) => {
+      exploreFilter.sort = e.target.value;
+      renderExplore(root);
+    });
+
+    document.getElementById("toggle-saved-filter").addEventListener("click", () => {
+      exploreFilter.savedOnly = !exploreFilter.savedOnly;
+      renderExplore(root);
+    });
+
+    root.querySelectorAll("[data-cat]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        exploreFilter.category = btn.dataset.cat;
+        renderExplore(root);
+      });
+    });
+
+    root.querySelectorAll("#reset-explore-filters").forEach(btn => {
+      btn.addEventListener("click", () => {
+        exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
+        document.getElementById("global-search-input").value = "";
+        renderExplore(root);
+      });
+    });
+  }
+
+  // =========================================================
+  // View: Eligibility Check Wizard
+  // =========================================================
+  function renderEligibility(root) {
+    if (showWizardResults) {
+      const matched = getEnrichedBenefits(state.profile)
+        .filter(b => b.match.eligible)
+        .sort((a, b) => b.match.score - a.match.score);
+      const total = matched.reduce((s, b) => s + b.valueAnnual, 0);
+
+      root.innerHTML = `
+        <section class="match-summary-banner">
+          <div>
+            <span class="badge badge-success" style="margin-bottom:8px">Profile Updated</span>
+            <h2 style="font-size:1.35rem;font-weight:800;letter-spacing:-0.02em">You matched with ${matched.length} benefits worth up to ${formatCurrency(total)}/yr</h2>
+            <p class="muted-sm" style="margin-top:4px">Your Dashboard and Explore rankings have been updated automatically.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-secondary btn-sm" id="wizard-restart" type="button">Edit Answers</button>
+            <button class="btn btn-primary btn-sm" data-nav="dashboard" type="button">Go to Dashboard</button>
+          </div>
+        </section>
+
+        <section class="benefits-grid">
+          ${matched.map(renderBenefitCard).join("")}
+        </section>
+      `;
+
+      document.getElementById("wizard-restart").addEventListener("click", () => {
+        showWizardResults = false;
+        wizardStep = 0;
+        wizardDraft = { ...state.profile };
+        renderEligibility(root);
+      });
+      return;
+    }
+
+    const steps = [
+      {
+        label: "Step 1 of 3 · Enrollment",
+        question: "What best describes your current enrollment?",
+        hint: "Used to match degree-level grants, tech suites, and academic stipends.",
+        fields: [
+          {
+            key: "level",
+            title: "Degree / Program Level",
+            options: [
+              { value: "undergrad", label: "Undergraduate", desc: "Associate or Bachelor's" },
+              { value: "grad", label: "Graduate / PhD", desc: "Master's or Doctoral" },
+              { value: "vocational", label: "Vocational / Certificate", desc: "Trade, diploma, or bootcamp" },
+              { value: "undergrad", label: "Dual Enrollment", desc: "Transitioning college student", alt: true }
+            ]
+          },
+          {
+            key: "enrollment",
+            title: "Course Load",
+            options: [
+              { value: "full-time", label: "Full-time Student", desc: "12+ credit hours per term" },
+              { value: "part-time", label: "Part-time Student", desc: "Under 12 credit hours" }
+            ]
+          }
+        ]
+      },
+      {
+        label: "Step 2 of 3 · Housing & Financial Need",
+        question: "Tell us about your living setup and aid tier",
+        hint: "Helps identify food stipends, housing bridge grants, and fee waivers.",
+        fields: [
+          {
+            key: "housing",
+            title: "Housing Situation",
+            options: [
+              { value: "off-campus", label: "Off-campus Rental", desc: "Apartment or shared house" },
+              { value: "on-campus", label: "On-campus Dorm", desc: "University residence hall" },
+              { value: "commuter", label: "Living with Family", desc: "Commuting from home" }
+            ]
+          },
+          {
+            key: "incomeTier",
+            title: "Financial Aid / Income Tier",
+            options: [
+              { value: "low", label: "High Need / Pell Eligible", desc: "Priority grant eligibility" },
+              { value: "moderate", label: "Moderate Need", desc: "Partial aid or work-study" },
+              { value: "standard", label: "Standard / Merit Only", desc: "Perks, transit, and discounts" }
+            ]
+          }
+        ]
+      },
+      {
+        label: "Step 3 of 3 · Commute & Background",
+        question: "How do you get to class, and any special programs?",
+        hint: "Unlocks transit U-Passes, bike-share memberships, and fellowship stipends.",
+        fields: [
+          {
+            key: "commute",
+            title: "Primary Commute Method",
+            options: [
+              { value: "transit", label: "Public Transit", desc: "Bus, subway, or rail" },
+              { value: "bike", label: "Bike / Walk", desc: "Active campus mobility" },
+              { value: "car", label: "Personal Vehicle", desc: "Driving to campus" },
+              { value: "remote", label: "Fully Remote", desc: "Online degree program" }
+            ]
+          },
+          {
+            key: "firstGen",
+            title: "First-Generation College Student?",
+            options: [
+              { value: true, label: "Yes, first-generation", desc: "Matches career & launch grants" },
+              { value: false, label: "No / Prefer not to say", desc: "Standard benefit catalog" }
+            ]
+          }
+        ]
+      }
+    ];
+
+    const s = steps[wizardStep];
+    const pct = Math.round(((wizardStep + 1) / steps.length) * 100);
+
+    root.innerHTML = `
+      <section class="card card-pad wizard-card">
+        <div class="wizard-progress">
+          <div class="wizard-steps-meta">
+            <span>${s.label}</span>
+            <span>${pct}% complete</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        <h2 class="wizard-question">${s.question}</h2>
+        <p class="muted-sm">${s.hint}</p>
+
+        ${s.fields.map(field => `
+          <div style="margin-top:20px">
+            <h3 style="font-size:0.88rem;font-weight:700;color:var(--text-secondary)">${field.title}</h3>
+            <div class="option-grid" style="margin:10px 0 6px">
+              ${field.options.filter(o => !o.alt).map(opt => {
+                const selected = String(wizardDraft[field.key]) === String(opt.value);
+                return `
+                  <button type="button" class="option-tile ${selected ? "is-selected" : ""}" data-wiz-key="${field.key}" data-wiz-val="${escapeHtml(String(opt.value))}">
+                    <strong>${escapeHtml(opt.label)}</strong>
+                    <small>${escapeHtml(opt.desc)}</small>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `).join("")}
+
+        <div class="wizard-actions" style="margin-top:20px">
+          <button class="btn btn-secondary" type="button" id="wiz-back" ${wizardStep === 0 ? "disabled" : ""}>Back</button>
+          <button class="btn btn-primary" type="button" id="wiz-next">
+            <span>${wizardStep === steps.length - 1 ? "See My Matches" : "Continue"}</span>
+            ${ICONS.arrowRight}
+          </button>
+        </div>
+      </section>
+    `;
+
+    root.querySelectorAll("[data-wiz-key]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.wizKey;
+        let val = btn.dataset.wizVal;
+        if (val === "true") val = true;
+        if (val === "false") val = false;
+        wizardDraft[key] = val;
+        renderEligibility(root);
+      });
+    });
+
+    document.getElementById("wiz-back").addEventListener("click", () => {
+      if (wizardStep > 0) {
+        wizardStep--;
+        renderEligibility(root);
+      }
+    });
+
+    document.getElementById("wiz-next").addEventListener("click", () => {
+      if (wizardStep < steps.length - 1) {
+        wizardStep++;
+        renderEligibility(root);
+      } else {
+        state.profile = { ...state.profile, ...wizardDraft };
+        state.quizCompleted = true;
+        saveState();
+        syncChrome();
+        showWizardResults = true;
+        showToast("Eligibility matches updated!");
+        renderEligibility(root);
+      }
+    });
+  }
+
+  // =========================================================
+  // View: Applications Tracker
+  // =========================================================
+  function renderApplications(root) {
+    const counts = {
+      all: state.applications.length,
+      draft: state.applications.filter(a => a.status === "draft").length,
+      submitted: state.applications.filter(a => a.status === "submitted").length,
+      review: state.applications.filter(a => a.status === "review").length,
+      approved: state.applications.filter(a => a.status === "approved").length
+    };
+
+    const filtered = appStatusTab === "all"
+      ? state.applications
+      : state.applications.filter(a => a.status === appStatusTab);
+
+    const stepsLabels = ["Draft", "Submitted", "Under Review", "Approved"];
+
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div class="tabs-row" role="tablist" aria-label="Application status filters">
+          ${[
+            ["all", `All (${counts.all})`],
+            ["draft", `Draft (${counts.draft})`],
+            ["submitted", `Submitted (${counts.submitted})`],
+            ["review", `Under Review (${counts.review})`],
+            ["approved", `Approved (${counts.approved})`]
+          ].map(([key, label]) => `
+            <button role="tab" aria-selected="${appStatusTab === key}" class="tab-btn ${appStatusTab === key ? "is-active" : ""}" data-app-tab="${key}">${label}</button>
+          `).join("")}
+        </div>
+        <button class="btn btn-primary btn-sm" data-nav="explore">
+          ${ICONS.plus}
+          <span>New Application</span>
+        </button>
+      </div>
+
+      ${filtered.length ? `
+        <section class="stack-list" style="gap:14px">
+          ${filtered.map(app => {
+            const ben = DATA.benefits.find(b => b.id === app.benefitId);
+            if (!ben) return "";
+            const st = STATUS_META[app.status];
+            return `
+              <article class="card app-card">
+                <div class="app-card-head">
+                  <div class="app-card-title">
+                    <div class="benefit-icon tone-${ben.tone}">${ICONS[ben.icon] || ICONS.file}</div>
+                    <div>
+                      <h3>${escapeHtml(ben.title)}</h3>
+                      <p>${escapeHtml(ben.provider)} · Ref <strong>${escapeHtml(app.ref)}</strong> · Updated ${escapeHtml(app.updatedAt)}</p>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="badge ${st.badge}">${st.label}</span>
+                    <strong class="tabular" style="font-size:0.94rem">${escapeHtml(ben.valueLabel)}</strong>
+                  </div>
+                </div>
+
+                <div class="stepper" aria-label="Application progress">
+                  ${stepsLabels.map((lbl, idx) => {
+                    const cls = idx < st.step ? "is-done" : idx === st.step ? (app.status === "approved" ? "is-done" : "is-current") : "";
+                    return `<div class="step-item ${cls}"><div class="step-bar"></div><span>${lbl}</span></div>`;
+                  }).join("")}
+                </div>
+
+                <div style="background:var(--surface-subtle);border-radius:10px;padding:10px 13px;font-size:0.84rem;color:var(--text-secondary)">
+                  <strong>Note:</strong> ${escapeHtml(app.notes || "No notes added yet.")}
+                </div>
+
+                <div class="app-card-footer">
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button class="btn btn-secondary btn-sm" data-open-benefit="${ben.id}">View Guidelines</button>
+                    <button class="btn btn-ghost btn-sm" data-edit-note="${app.id}">Edit Note</button>
+                    <button class="btn btn-danger-soft btn-sm" data-withdraw-app="${app.id}">Withdraw</button>
+                  </div>
+                  ${st.next
+                    ? `<button class="btn btn-primary btn-sm" data-advance-app="${app.id}">${st.nextLabel}</button>`
+                    : `<span class="badge badge-success">${ICONS.check} Ready to use</span>`}
+                </div>
+              </article>
+            `;
+          }).join("")}
+        </section>
+      ` : `
+        <section class="card empty-state">
+          ${ICONS.file}
+          <h3>No applications in this category</h3>
+          <p>Start a new application from the Benefits directory to track your progress here.</p>
+          <button class="btn btn-primary btn-sm" data-nav="explore">Browse Benefits</button>
+        </section>
+      `}
+    `;
+
+    root.querySelectorAll("[data-app-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        appStatusTab = btn.dataset.appTab;
+        renderApplications(root);
+      });
+    });
+
+    root.querySelectorAll("[data-advance-app]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const app = state.applications.find(a => a.id === btn.dataset.advanceApp);
+        if (!app) return;
+        const next = STATUS_META[app.status].next;
+        if (!next) return;
+        app.status = next;
+        app.updatedAt = formatToday();
+        const ben = DATA.benefits.find(b => b.id === app.benefitId);
+        state.notifications.unshift({
+          id: "n-" + Date.now(),
+          title: `${ben ? ben.title : "Application"} moved to ${STATUS_META[next].label}`,
+          body: `Reference ${app.ref} was updated on ${app.updatedAt}.`,
+          time: "Just now",
+          unread: true,
+          target: "applications"
+        });
+        saveState();
+        syncChrome();
+        showToast(`Status updated to ${STATUS_META[next].label}`);
+        renderApplications(root);
+      });
+    });
+
+    root.querySelectorAll("[data-withdraw-app]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = state.applications.findIndex(a => a.id === btn.dataset.withdrawApp);
+        if (idx === -1) return;
+        const [removed] = state.applications.splice(idx, 1);
+        const ben = DATA.benefits.find(b => b.id === removed.benefitId);
+        saveState();
+        syncChrome();
+        showToast(`Withdrew ${ben ? ben.title : "application"}`);
+        renderApplications(root);
+      });
+    });
+
+    root.querySelectorAll("[data-edit-note]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const app = state.applications.find(a => a.id === btn.dataset.editNote);
+        if (!app) return;
+        openModal("Edit Application Note", `
+          <form id="note-form" class="form-stack">
+            <div class="field">
+              <label for="note-textarea">Personal checklist or reminder note</label>
+              <textarea id="note-textarea" rows="4" placeholder="Add reminders, submission numbers, or advisor names...">${escapeHtml(app.notes || "")}</textarea>
+            </div>
+            <div class="modal-footer-actions">
+              <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+              <button type="submit" class="btn btn-primary">Save Note</button>
+            </div>
+          </form>
+        `);
+        document.getElementById("note-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          app.notes = document.getElementById("note-textarea").value.trim();
+          app.updatedAt = formatToday();
+          saveState();
+          closeModal();
+          showToast("Application note saved");
+          renderApplications(root);
+        });
+      });
+    });
+  }
+
+  // =========================================================
+  // View: Digital Student ID & Document Vault
+  // =========================================================
+  function renderWallet(root) {
+    const p = state.profile;
+    const verifiedCount = state.documents.filter(d => d.status === "verified").length;
+
+    root.innerHTML = `
+      <section class="wallet-grid">
+        <div class="stack-list" style="gap:16px">
+          <div class="id-card" aria-label="Digital student benefit card">
+            <div class="id-card-top">
+              <div class="id-card-brand">
+                <span style="display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.16)">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="none">
+                    <path d="M16 5L3 11.5L16 18L29 11.5L16 5Z" fill="white" />
+                    <path d="M8.5 15.8V21.5C8.5 23.8 11.9 25.8 16 25.8C20.1 25.8 23.5 23.8 23.5 21.5V15.8L16 19.5L8.5 15.8Z" fill="#DBEAFE" />
+                  </svg>
+                </span>
+                <span>Eduvia Student Pass</span>
+              </div>
+              <span class="badge" style="background:rgba(16,185,129,0.22);color:#a7f3d0">Active</span>
+            </div>
+
+            <div class="id-card-body">
+              <div class="id-student-info">
+                <h3>${escapeHtml(p.name)}</h3>
+                <p>${escapeHtml(p.school)}</p>
+                <p style="margin-top:2px;font-size:0.8rem">${escapeHtml(p.major)} · ${escapeHtml(p.year)}</p>
+              </div>
+              <div class="id-qr" aria-hidden="true">
+                <svg viewBox="0 0 36 36" width="64" height="64" fill="currentColor" stroke="none">
+                  <rect x="2" y="2" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                  <rect x="5" y="5" width="4" height="4"/>
+                  <rect x="24" y="2" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                  <rect x="27" y="5" width="4" height="4"/>
+                  <rect x="2" y="24" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                  <rect x="5" y="27" width="4" height="4"/>
+                  <rect x="16" y="3" width="3" height="3"/><rect x="16" y="9" width="3" height="3"/>
+                  <rect x="3" y="16" width="3" height="3"/><rect x="9" y="16" width="6" height="3"/>
+                  <rect x="18" y="16" width="3" height="6"/><rect x="24" y="16" width="4" height="3"/>
+                  <rect x="31" y="16" width="3" height="6"/><rect x="16" y="25" width="5" height="3"/>
+                  <rect x="24" y="24" width="3" height="6"/><rect x="29" y="27" width="5" height="3"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="id-card-meta">
+              <div><small>Student ID</small><strong class="tabular">${escapeHtml(p.studentId)}</strong></div>
+              <div><small>Status</small><strong>${p.enrollment === "full-time" ? "Full-Time" : "Part-Time"}</strong></div>
+              <div><small>Valid Thru</small><strong>May 2027</strong></div>
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+              <div>
+                <h3 style="font-size:0.96rem;font-weight:700">Verification Readiness</h3>
+                <p class="muted-sm">${verifiedCount} of ${state.documents.length} required documents verified</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="wallet-edit-profile" type="button">Edit Profile</button>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${Math.round((verifiedCount / state.documents.length) * 100)}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-header" style="margin-bottom:14px">
+            <div>
+              <h2>Document Vault</h2>
+              <p>Keep verification files ready for one-click benefit applications</p>
+            </div>
+          </div>
+
+          <div class="stack-list">
+            ${state.documents.map(doc => {
+              const badgeCls = doc.status === "verified" ? "badge-success" : doc.status === "pending" ? "badge-warning" : "badge-danger";
+              const label = doc.status === "verified" ? "Verified" : doc.status === "pending" ? "Under Review" : "Missing";
+              return `
+                <div class="doc-row">
+                  <div class="doc-info">
+                    <div class="doc-icon">${ICONS.file}</div>
+                    <div style="min-width:0">
+                      <strong style="display:block;font-size:0.9rem">${escapeHtml(doc.name)}</strong>
+                      <small class="muted-sm">${escapeHtml(doc.subtitle)} · ${escapeHtml(doc.updatedAt)}</small>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="badge ${badgeCls}">${label}</span>
+                    ${doc.status === "missing"
+                      ? `<button class="btn btn-primary btn-sm" data-upload-doc="${doc.id}">${ICONS.upload}<span>Upload</span></button>`
+                      : doc.status === "pending"
+                        ? `<button class="btn btn-soft btn-sm" data-verify-doc="${doc.id}">Verify Now</button>`
+                        : `<button class="btn btn-ghost btn-sm" data-upload-doc="${doc.id}">Replace</button>`}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          <p class="muted-sm" style="margin-top:14px">Prototype note: Upload and verification actions are simulated locally in your browser.</p>
+        </div>
+      </section>
+    `;
+
+    document.getElementById("wallet-edit-profile").addEventListener("click", openProfileModal);
+
+    root.querySelectorAll("[data-upload-doc]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const doc = state.documents.find(d => d.id === btn.dataset.uploadDoc);
+        if (!doc) return;
+        doc.status = "pending";
+        doc.subtitle = "Uploaded PDF · 528 KB";
+        doc.updatedAt = formatToday();
+        saveState();
+        showToast(`${doc.name} uploaded for review`);
+        renderWallet(root);
+      });
+    });
+
+    root.querySelectorAll("[data-verify-doc]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const doc = state.documents.find(d => d.id === btn.dataset.verifyDoc);
+        if (!doc) return;
+        doc.status = "verified";
+        doc.updatedAt = formatToday();
+        saveState();
+        syncChrome();
+        showToast(`${doc.name} verified!`);
+        renderWallet(root);
+      });
+    });
+  }
+
+  // =========================================================
+  // View: Support & FAQ
+  // =========================================================
+  function renderSupport(root) {
+    const filteredFaqs = DATA.faqs.filter(f =>
+      !faqQuery.trim() ||
+      f.q.toLowerCase().includes(faqQuery.toLowerCase()) ||
+      f.a.toLowerCase().includes(faqQuery.toLowerCase())
+    );
+
+    root.innerHTML = `
+      <section class="support-grid">
+        <div class="stack-list" style="gap:16px">
+          <div class="card card-pad">
+            <div class="section-header" style="margin-bottom:12px">
+              <div>
+                <h2>Frequently Asked Questions</h2>
+                <p>Quick answers about eligibility, renewals, and privacy</p>
+              </div>
+            </div>
+            <div class="search-field" style="margin-bottom:10px">
+              ${ICONS.search}
+              <input type="search" id="faq-search" placeholder="Search help topics..." value="${escapeHtml(faqQuery)}" aria-label="Search FAQs" />
+            </div>
+            <div>
+              ${filteredFaqs.length ? filteredFaqs.map((faq, idx) => `
+                <div class="faq-item ${openFaqIndex === idx ? "is-open" : ""}">
+                  <button class="faq-trigger" type="button" data-faq-idx="${idx}" aria-expanded="${openFaqIndex === idx}">
+                    <span>${escapeHtml(faq.q)}</span>
+                    ${ICONS.chevronDown}
+                  </button>
+                  <div class="faq-panel">${escapeHtml(faq.a)}</div>
+                </div>
+              `).join("") : `<p class="muted-sm" style="padding:14px 0">No matching FAQ items found.</p>`}
+            </div>
+          </div>
+
+          <div class="card card-pad" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--primary-soft);border-color:var(--primary-soft-border)">
+            <div>
+              <h3 style="font-size:0.98rem;font-weight:700;color:var(--primary)">Urgent Housing or Food Assistance?</h3>
+              <p class="muted-sm" style="margin-top:3px">24/7 Campus Student Care Line: <strong>1-800-555-0194</strong></p>
+            </div>
+            <span class="badge badge-primary">Free &amp; Confidential</span>
+          </div>
+        </div>
+
+        <div class="stack-list" style="gap:16px">
+          <div class="card card-pad">
+            <div class="section-header" style="margin-bottom:12px">
+              <div>
+                <h2>Request Advisor Support</h2>
+                <p>Get help with an application, appeal, or missing document</p>
+              </div>
+            </div>
+            <form id="support-form" class="form-stack">
+              <div class="field">
+                <label for="ticket-topic">Topic</label>
+                <select id="ticket-topic" required>
+                  <option value="Eligibility Question">Eligibility Question</option>
+                  <option value="Document Verification">Document Verification</option>
+                  <option value="Grant Appeal">Grant Appeal</option>
+                  <option value="Technical Support">Technical Support</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ticket-subject">Subject</label>
+                <input id="ticket-subject" type="text" required placeholder="Briefly describe how we can help" />
+              </div>
+              <div class="field">
+                <label for="ticket-msg">Details</label>
+                <textarea id="ticket-msg" rows="3" required placeholder="Share any relevant reference numbers or deadlines..."></textarea>
+              </div>
+              <button class="btn btn-primary btn-block" type="submit">Submit Request</button>
+            </form>
+          </div>
+
+          <div class="card card-pad">
+            <h3 style="font-size:0.95rem;font-weight:700;margin-bottom:10px">Recent Support Requests</h3>
+            <div class="stack-list">
+              ${state.tickets.map(t => `
+                <div class="list-row">
+                  <div class="list-row-main">
+                    <strong>${escapeHtml(t.subject)}</strong>
+                    <small>${escapeHtml(t.topic)} · ${escapeHtml(t.createdAt)}</small>
+                  </div>
+                  <span class="badge ${t.status === "Answered" ? "badge-success" : "badge-primary"}">${escapeHtml(t.status)}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.getElementById("faq-search").addEventListener("input", (e) => {
+      faqQuery = e.target.value;
+      const pos = e.target.selectionStart;
+      renderSupport(root);
+      const next = document.getElementById("faq-search");
+      next.focus();
+      next.setSelectionRange(pos, pos);
+    });
+
+    root.querySelectorAll("[data-faq-idx]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.faqIdx);
+        openFaqIndex = openFaqIndex === idx ? -1 : idx;
+        renderSupport(root);
+      });
+    });
+
+    document.getElementById("support-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const topic = document.getElementById("ticket-topic").value;
+      const subject = document.getElementById("ticket-subject").value.trim();
+      if (!subject) return;
+      state.tickets.unshift({
+        id: "t-" + Date.now(),
+        topic,
+        subject,
+        status: "Open",
+        createdAt: formatToday()
+      });
+      saveState();
+      showToast("Support request submitted! An advisor will respond shortly.");
+      renderSupport(root);
+    });
+  }
+
+  // =========================================================
+  // Modals & Drawers
+  // =========================================================
+  const modalOverlay = document.getElementById("modal-overlay");
+  const modalEl = document.getElementById("app-modal");
+  const modalTitle = document.getElementById("modal-title");
+  const modalBody = document.getElementById("modal-body");
+
+  function openModal(title, html) {
+    modalTitle.textContent = title;
+    modalBody.innerHTML = html;
+    modalOverlay.hidden = false;
+    modalEl.hidden = false;
+    modalBody.querySelectorAll("[data-close-modal]").forEach(b => b.addEventListener("click", closeModal));
+  }
+
+  function closeModal() {
+    modalOverlay.hidden = true;
+    modalEl.hidden = true;
+  }
+
+  function openBenefitModal(benefitId) {
+    const b = getEnrichedBenefits().find(x => x.id === benefitId);
+    if (!b) return;
+    const matchCls = b.match.score >= 85 ? "badge-success" : b.match.score >= 72 ? "badge-primary" : "badge-neutral";
+
+    openModal(b.title, `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="benefit-icon tone-${b.tone}" style="width:46px;height:46px">${ICONS[b.icon] || ICONS.award}</div>
+          <div>
+            <div style="font-size:0.82rem;color:var(--text-muted)">${escapeHtml(b.provider)}</div>
+            <div style="font-size:1.15rem;font-weight:800" class="tabular">${escapeHtml(b.valueLabel)}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="badge ${matchCls}">${b.match.score}% match</span>
+          <span class="badge ${b.urgent ? "badge-warning" : "badge-neutral"}">${b.deadline ? `Due ${escapeHtml(b.deadlineLabel)}` : "Rolling"}</span>
+        </div>
+      </div>
+
+      <p style="font-size:0.92rem;color:var(--text-secondary);line-height:1.55">${escapeHtml(b.description)}</p>
+
+      <div>
+        <h3 style="font-size:0.88rem;font-weight:700;margin-bottom:8px">Eligibility Criteria</h3>
+        <ul class="check-list">
+          ${b.eligibility.map(item => `<li>${ICONS.checkCircle}<span>${escapeHtml(item)}</span></li>`).join("")}
+        </ul>
+      </div>
+
+      <div>
+        <h3 style="font-size:0.88rem;font-weight:700;margin-bottom:8px">Required Documents</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          ${b.documents.map(doc => {
+            const matchDoc = state.documents.find(d => d.name.toLowerCase().includes(doc.toLowerCase().split(" ")[0]));
+            const ok = matchDoc && matchDoc.status === "verified";
+            return `<span class="badge ${ok ? "badge-success" : "badge-neutral"}">${ok ? "✓ " : ""}${escapeHtml(doc)}</span>`;
+          }).join("")}
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-size:0.88rem;font-weight:700;margin-bottom:8px">How to Claim</h3>
+        <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:0.87rem;color:var(--text-secondary)">
+          ${b.steps.map(st => `<li>${escapeHtml(st)}</li>`).join("")}
+        </ol>
+      </div>
+
+      <div class="modal-footer-actions">
+        <button type="button" class="btn btn-secondary" id="modal-save-btn">
+          ${ICONS.bookmark}
+          <span>${b.isSaved ? "Saved" : "Save Benefit"}</span>
+        </button>
+        ${b.application
+          ? `<button type="button" class="btn btn-primary" id="modal-go-apps">View Application (${STATUS_META[b.application.status].label})</button>`
+          : `<button type="button" class="btn btn-primary" id="modal-apply-btn">Start Application</button>`}
+      </div>
+    `);
+
+    document.getElementById("modal-save-btn").addEventListener("click", () => {
+      toggleSave(b.id);
+      openBenefitModal(b.id);
+    });
+
+    const applyBtn = document.getElementById("modal-apply-btn");
+    if (applyBtn) {
+      applyBtn.addEventListener("click", () => {
+        const ref = "EDV-" + Math.floor(50000 + Math.random() * 45000);
+        state.applications.unshift({
+          id: "app-" + Date.now(),
+          benefitId: b.id,
+          status: "draft",
+          updatedAt: formatToday(),
+          ref,
+          notes: "Created from benefit details. Review required documents before submitting."
+        });
+        saveState();
+        syncChrome();
+        closeModal();
+        showToast(`Draft created for ${b.title}`);
+        navigate("applications");
+      });
+    }
+
+    const goApps = document.getElementById("modal-go-apps");
+    if (goApps) {
+      goApps.addEventListener("click", () => {
+        closeModal();
+        navigate("applications");
+      });
+    }
+  }
+
+  function openProfileModal() {
+    const p = state.profile;
+    openModal("Student Profile", `
+      <form id="profile-form" class="form-stack">
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="prof-name">Full Name</label>
+            <input id="prof-name" type="text" required value="${escapeHtml(p.name)}" />
+          </div>
+          <div class="field">
+            <label for="prof-email">Student Email (.edu)</label>
+            <input id="prof-email" type="email" required value="${escapeHtml(p.email)}" />
+          </div>
+        </div>
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="prof-school">School / University</label>
+            <input id="prof-school" type="text" required value="${escapeHtml(p.school)}" />
+          </div>
+          <div class="field">
+            <label for="prof-major">Major / Program</label>
+            <input id="prof-major" type="text" required value="${escapeHtml(p.major)}" />
+          </div>
+        </div>
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="prof-year">Academic Standing</label>
+            <select id="prof-year">
+              ${["Freshman", "Sophomore", "Junior", "Senior", "Graduate"].map(y => `<option ${p.year === y ? "selected" : ""}>${y}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label for="prof-id">Student ID</label>
+            <input id="prof-id" type="text" value="${escapeHtml(p.studentId)}" />
+          </div>
+        </div>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    `);
+
+    document.getElementById("profile-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.profile.name = document.getElementById("prof-name").value.trim() || p.name;
+      state.profile.email = document.getElementById("prof-email").value.trim() || p.email;
+      state.profile.school = document.getElementById("prof-school").value.trim() || p.school;
+      state.profile.major = document.getElementById("prof-major").value.trim() || p.major;
+      state.profile.year = document.getElementById("prof-year").value;
+      state.profile.studentId = document.getElementById("prof-id").value.trim() || p.studentId;
+      saveState();
+      syncChrome();
+      closeModal();
+      showToast("Student profile saved");
+      renderView();
+    });
+  }
+
+  // Notifications Drawer
+  const notifOverlay = document.getElementById("notif-overlay");
+  const notifDrawer = document.getElementById("notif-drawer");
+
+  function openNotifs() {
+    renderNotifList();
+    notifOverlay.hidden = false;
+    notifDrawer.hidden = false;
+  }
+
+  function closeNotifs() {
+    notifOverlay.hidden = true;
+    notifDrawer.hidden = true;
+  }
+
+  function renderNotifList() {
+    const container = document.getElementById("notif-list");
+    container.innerHTML = state.notifications.map(n => `
+      <button class="notif-item ${n.unread ? "is-unread" : ""}" type="button" data-notif-id="${n.id}" data-notif-target="${n.target || "dashboard"}">
+        <strong>${escapeHtml(n.title)}</strong>
+        <p>${escapeHtml(n.body)}</p>
+        <small>${escapeHtml(n.time)}</small>
+      </button>
+    `).join("");
+
+    container.querySelectorAll("[data-notif-id]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const item = state.notifications.find(x => x.id === btn.dataset.notifId);
+        if (item) item.unread = false;
+        saveState();
+        syncChrome();
+        closeNotifs();
+        navigate(btn.dataset.notifTarget);
+      });
+    });
+  }
+
+  function toggleSave(benefitId) {
+    const idx = state.savedIds.indexOf(benefitId);
+    if (idx >= 0) {
+      state.savedIds.splice(idx, 1);
+      showToast("Removed from saved benefits");
+    } else {
+      state.savedIds.push(benefitId);
+      showToast("Saved to your benefits list");
+    }
+    saveState();
+    renderView();
+  }
+
+  // Master View Renderer + Delegated Events
+  function renderView() {
+    const root = document.getElementById("main-content");
+    if (currentView === "dashboard") renderDashboard(root);
+    else if (currentView === "explore") renderExplore(root);
+    else if (currentView === "eligibility") renderEligibility(root);
+    else if (currentView === "applications") renderApplications(root);
+    else if (currentView === "wallet") renderWallet(root);
+    else if (currentView === "support") renderSupport(root);
+  }
+
+  // Global delegated click handling
+  document.addEventListener("click", (e) => {
+    const navBtn = e.target.closest("[data-nav]");
+    if (navBtn) {
+      e.preventDefault();
+      navigate(navBtn.dataset.nav);
+      return;
+    }
+
+    const saveBtn = e.target.closest("[data-toggle-save]");
+    if (saveBtn) {
+      e.stopPropagation();
+      toggleSave(saveBtn.dataset.toggleSave);
+      return;
+    }
+
+    const openBtn = e.target.closest("[data-open-benefit]");
+    if (openBtn) {
+      openBenefitModal(openBtn.dataset.openBenefit);
+    }
+  });
+
+  // Topbar & chrome events
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    saveState();
+    syncChrome();
+  });
+
+  document.getElementById("global-search-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      exploreFilter.query = e.target.value.trim();
+      exploreFilter.category = "all";
+      navigate("explore");
+    }
+  });
+
+  document.getElementById("notif-toggle").addEventListener("click", openNotifs);
+  document.getElementById("close-notif").addEventListener("click", closeNotifs);
+  notifOverlay.addEventListener("click", closeNotifs);
+  document.getElementById("mark-all-read").addEventListener("click", () => {
+    state.notifications.forEach(n => (n.unread = false));
+    saveState();
+    syncChrome();
+    renderNotifList();
+    showToast("All notifications marked as read");
+  });
+
+  document.getElementById("close-modal").addEventListener("click", closeModal);
+  modalOverlay.addEventListener("click", closeModal);
+  document.getElementById("open-profile-sidebar").addEventListener("click", openProfileModal);
+  document.getElementById("open-profile-top").addEventListener("click", openProfileModal);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!modalEl.hidden) closeModal();
+      if (!notifDrawer.hidden) closeNotifs();
+    }
+  });
+
+  // Initialize from hash if present
+  const initialHash = window.location.hash.replace("#", "");
+  if (VIEW_META[initialHash]) currentView = initialHash;
+  syncChrome();
+  renderView();
+})();

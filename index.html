@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Eduvia — Student Benefits Assistance Platform. Discover grants, discounts, transit passes, healthcare, and aid tailored to your student profile." />
+  <meta name="theme-color" content="#2563EB" />
+  <title>Eduvia — Student Benefits Assistance Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563EB'/%3E%3Cpath d='M16 7L5 12.5L16 18L27 12.5L16 7Z' fill='white'/%3E%3Cpath d='M9.5 15.8V21C9.5 22.8 12.4 24.5 16 24.5C19.6 24.5 22.5 22.8 22.5 21V15.8L16 19.1L9.5 15.8Z' fill='%23DBEAFE'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand-row">
+        <button class="brand-btn" data-nav="dashboard" aria-label="Go to Eduvia Dashboard">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+              <path d="M16 5L3 11.5L16 18L29 11.5L16 5Z" fill="currentColor" />
+              <path d="M8.5 15.8V21.5C8.5 23.8 11.9 25.8 16 25.8C20.1 25.8 23.5 23.8 23.5 21.5V15.8L16 19.5L8.5 15.8Z" fill="currentColor" opacity="0.65" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Eduvia</strong>
+            <small>Student Benefits</small>
+          </span>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main sections">
+        <button class="nav-item is-active" data-nav="dashboard">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-nav="explore">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span>Explore Benefits</span>
+          <span class="nav-badge" id="nav-benefits-count">12</span>
+        </button>
+        <button class="nav-item" data-nav="eligibility">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Eligibility Check</span>
+        </button>
+        <button class="nav-item" data-nav="applications">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+          <span>Applications</span>
+          <span class="nav-badge accent" id="nav-apps-count">3</span>
+        </button>
+        <button class="nav-item" data-nav="wallet">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+          <span>ID &amp; Documents</span>
+        </button>
+        <button class="nav-item" data-nav="support">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.1-2.4 3.7"/><circle cx="12" cy="17.3" r="0.6" fill="currentColor"/></svg>
+          <span>Help Center</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="aid-mini-card">
+          <div class="aid-mini-head">
+            <span class="status-dot"></span>
+            <span>Advisor Support</span>
+          </div>
+          <p>Need help with a grant or verification letter? Free 1-on-1 guidance.</p>
+          <button class="btn btn-secondary btn-sm btn-block" data-nav="support">Contact Advisor</button>
+        </div>
+
+        <button class="profile-chip" id="open-profile-sidebar" type="button" aria-label="Edit student profile">
+          <span class="avatar" id="sidebar-avatar">MP</span>
+          <span class="profile-meta">
+            <strong id="sidebar-name">Maya Patel</strong>
+            <small id="sidebar-school">State University · Junior</small>
+          </span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-wrap">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-brand-trigger" data-nav="dashboard" aria-label="Eduvia Home">
+            <span class="brand-mark sm" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="18" height="18" fill="none">
+                <path d="M16 5L3 11.5L16 18L29 11.5L16 5Z" fill="currentColor" />
+                <path d="M8.5 15.8V21.5C8.5 23.8 11.9 25.8 16 25.8C20.1 25.8 23.5 23.8 23.5 21.5V15.8L16 19.5L8.5 15.8Z" fill="currentColor" opacity="0.65" />
+              </svg>
+            </span>
+          </button>
+          <div class="page-heading">
+            <h1 id="page-title">Dashboard</h1>
+            <p id="page-subtitle">Track eligible aid, perks, and deadlines in one place</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="global-search" role="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="global-search-input" placeholder="Search grants, transit, tech..." aria-label="Search student benefits" />
+          </div>
+
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+
+          <button class="icon-btn has-dot" id="notif-toggle" type="button" aria-label="Open notifications" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-dot" id="notif-badge" aria-hidden="true"></span>
+          </button>
+
+          <button class="avatar-btn" id="open-profile-top" type="button" aria-label="Open student profile">
+            <span class="avatar sm" id="top-avatar">MP</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Content Container -->
+      <main id="main-content" class="main-content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <button class="bottom-nav-item is-active" data-nav="dashboard">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="bottom-nav-item" data-nav="explore">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <span>Benefits</span>
+    </button>
+    <button class="bottom-nav-item" data-nav="eligibility">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>Check</span>
+    </button>
+    <button class="bottom-nav-item" data-nav="applications">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      <span>Apps</span>
+    </button>
+    <button class="bottom-nav-item" data-nav="wallet">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
+      <span>Wallet</span>
+    </button>
+  </nav>
+
+  <!-- Notifications Drawer -->
+  <div class="overlay" id="notif-overlay" hidden></div>
+  <aside class="drawer" id="notif-drawer" role="dialog" aria-modal="true" aria-labelledby="notif-title" hidden>
+    <div class="drawer-header">
+      <div>
+        <h2 id="notif-title">Notifications</h2>
+        <p class="muted-sm">Deadline alerts &amp; application updates</p>
+      </div>
+      <div class="drawer-head-actions">
+        <button class="btn-link" id="mark-all-read" type="button">Mark all read</button>
+        <button class="icon-btn" id="close-notif" type="button" aria-label="Close notifications">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="drawer-body" id="notif-list"></div>
+  </aside>
+
+  <!-- Generic Modal (Benefit Detail / Profile Edit / New Note) -->
+  <div class="overlay" id="modal-overlay" hidden></div>
+  <div class="modal" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-header">
+      <h2 id="modal-title">Details</h2>
+      <button class="icon-btn" id="close-modal" type="button" aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
