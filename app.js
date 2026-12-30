@@ -47,7 +47,7 @@
     explore: { title: "Student Benefits", subtitle: "Browse grants, discounts, transit, housing, and wellness perks" },
     eligibility: { title: "Eligibility", subtitle: "Answer 3 quick steps to personalize your student benefit matches" },
     wallet: { title: "Documents", subtitle: "Digital student benefit card and verification vault" },
-    activities: { title: "Activities", subtitle: "Track applications, document uploads, and recent updates" },
+    activities: { title: "Activities", subtitle: "Learn about student benefits and track your latest updates" },
     progress: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
     register: { title: "Student Registration", subtitle: "Create your Eduvia account with basic academic details" },
     login: { title: "Student Sign In", subtitle: "Securely access your Eduvia benefits, documents, and progress" },
@@ -62,6 +62,39 @@
     review: { label: "Under Review", badge: "badge-warning", step: 2, next: "approved", nextLabel: "Simulate Approval" },
     approved: { label: "Approved", badge: "badge-success", step: 3, next: null, nextLabel: null }
   };
+
+  const LEARNING_QUESTIONS = [
+    {
+      prompt: "What is a good first step before applying for a student benefit?",
+      choices: ["Upload the same file to every program", "Check the benefit's eligibility requirements", "Wait until the deadline has passed"],
+      answer: 1,
+      explanation: "Reviewing eligibility first helps you focus on programs that fit your enrollment, study level, and other requirements."
+    },
+    {
+      prompt: "What does an enrollment verification letter usually confirm?",
+      choices: ["Your monthly rent amount", "Your class grades for every term", "Your current enrollment at a school"],
+      answer: 2,
+      explanation: "Schools issue enrollment verification to confirm that you are enrolled for a specific term or period."
+    },
+    {
+      prompt: "Why should you check the required documents for each benefit?",
+      choices: ["Programs can ask for different supporting documents", "Every program always needs the exact same files", "Documents are never part of an application"],
+      answer: 0,
+      explanation: "A program may ask for proof of enrollment, financial aid, residency, or other records, so check its own list."
+    },
+    {
+      prompt: "What should you do when a benefit has an application deadline?",
+      choices: ["Start after the deadline to avoid busy periods", "Assume every deadline is automatically extended", "Plan time to gather documents and submit before it"],
+      answer: 2,
+      explanation: "Starting early gives you time to request records and resolve missing information before the deadline."
+    },
+    {
+      prompt: "How can you protect sensitive student documents?",
+      choices: ["Post them publicly so an advisor can find them", "Share them only through a trusted school or program channel", "Send them to anyone who promises quick approval"],
+      answer: 1,
+      explanation: "Student IDs and financial records contain personal information. Use verified school or program channels and avoid public sharing."
+    }
+  ];
 
   // Load persisted state
   function loadState() {
@@ -100,6 +133,7 @@
   let exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
   let appStatusTab = "all";
   let activityFilter = "all";
+  let learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, complete: false };
   let faqQuery = "";
   let openFaqIndex = 0;
   let wizardStep = 0;
@@ -1988,6 +2022,66 @@
   // =========================================================
   // View: Activities (Timeline + Applications Quick Manage)
   // =========================================================
+  function renderLearningActivity() {
+    const activity = learningActivity;
+    const total = LEARNING_QUESTIONS.length;
+    if (activity.complete) {
+      const strongResult = activity.score >= 4;
+      return `
+        <section class="card card-pad learning-card" aria-labelledby="learning-title">
+          <div class="learning-complete">
+            <span class="learning-result-icon ${strongResult ? "is-success" : ""}">${ICONS.checkCircle}</span>
+            <div>
+              <span class="eyebrow">Learning activity complete</span>
+              <h2 id="learning-title">You scored ${activity.score} out of ${total}</h2>
+              <p>${strongResult ? "Great work. You know the key steps for preparing a student benefit application." : "Nice effort. Review the explanations and try again to strengthen your application know-how."}</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" data-learning-restart>Try Again</button>
+          </div>
+        </section>
+      `;
+    }
+
+    const question = LEARNING_QUESTIONS[activity.questionIndex];
+    const progress = Math.round(((activity.questionIndex + 1) / total) * 100);
+    return `
+      <section class="card card-pad learning-card" aria-labelledby="learning-title">
+        <div class="learning-heading">
+          <div>
+            <span class="eyebrow">Student benefits learning activity</span>
+            <h2 id="learning-title">Benefit Basics</h2>
+            <p>Practice checking eligibility, preparing documents, meeting deadlines, and protecting your information.</p>
+          </div>
+          <span class="badge badge-primary tabular">Question ${activity.questionIndex + 1} of ${total}</span>
+        </div>
+        <div class="learning-progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${activity.questionIndex + 1}">
+          <span style="width:${progress}%"></span>
+        </div>
+        <h3 class="learning-question">${escapeHtml(question.prompt)}</h3>
+        <div class="learning-options">
+          ${question.choices.map((choice, index) => {
+            const answered = activity.selectedAnswer !== null;
+            const isCorrect = answered && index === question.answer;
+            const isWrongPick = answered && index === activity.selectedAnswer && !isCorrect;
+            return `
+              <button type="button" class="learning-option ${isCorrect ? "is-correct" : ""} ${isWrongPick ? "is-wrong" : ""}" data-learning-answer="${index}" aria-pressed="${activity.selectedAnswer === index}" ${answered ? "disabled" : ""}>
+                <span class="learning-option-marker">${String.fromCharCode(65 + index)}</span>
+                <span>${escapeHtml(choice)}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+        ${activity.selectedAnswer !== null ? `
+          <div class="learning-feedback ${activity.selectedAnswer === question.answer ? "is-correct" : "is-wrong"}" role="status">
+            <strong>${activity.selectedAnswer === question.answer ? "Correct!" : "Not quite"}</strong>
+            <span>${escapeHtml(question.explanation)}</span>
+          </div>
+          <button class="btn btn-primary btn-sm learning-next" type="button" data-learning-next>${activity.questionIndex === total - 1 ? "See My Score" : "Next Question"}</button>
+        ` : ""}
+      </section>
+    `;
+  }
+
   function renderActivities(root) {
     const items = [];
 
@@ -2046,6 +2140,8 @@
       : items.filter(i => i.type === activityFilter);
 
     root.innerHTML = `
+      ${renderLearningActivity()}
+
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div class="chips-row" role="group" aria-label="Filter activities">
           ${[
@@ -2099,6 +2195,31 @@
         activityFilter = btn.dataset.actFilter;
         renderActivities(root);
       });
+    });
+
+    root.querySelectorAll("[data-learning-answer]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (learningActivity.selectedAnswer !== null) return;
+        const answer = Number(btn.dataset.learningAnswer);
+        learningActivity.selectedAnswer = answer;
+        if (answer === LEARNING_QUESTIONS[learningActivity.questionIndex].answer) learningActivity.score++;
+        renderActivities(root);
+      });
+    });
+
+    root.querySelector("[data-learning-next]")?.addEventListener("click", () => {
+      if (learningActivity.questionIndex === LEARNING_QUESTIONS.length - 1) {
+        learningActivity.complete = true;
+      } else {
+        learningActivity.questionIndex++;
+        learningActivity.selectedAnswer = null;
+      }
+      renderActivities(root);
+    });
+
+    root.querySelector("[data-learning-restart]")?.addEventListener("click", () => {
+      learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, complete: false };
+      renderActivities(root);
     });
   }
 
