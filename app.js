@@ -150,6 +150,9 @@
           theme: parsed.theme || "light",
           profile: { ...DATA.defaultProfile, ...(parsed.profile || {}) },
           savedIds: Array.isArray(parsed.savedIds) ? parsed.savedIds : ["ben-tech-bundle", "ben-meal-voucher"],
+          savedInfo: Array.isArray(parsed.savedInfo)
+            ? parsed.savedInfo.filter(item => item && typeof item.id === "string" && typeof item.benefitId === "string" && typeof item.section === "string")
+            : [],
           applications: Array.isArray(parsed.applications) ? parsed.applications : structuredClone(DATA.defaultApplications),
           documents: Array.isArray(parsed.documents) ? parsed.documents : structuredClone(DATA.defaultDocuments),
           notifications: Array.isArray(parsed.notifications) ? parsed.notifications : structuredClone(DATA.defaultNotifications),
@@ -165,6 +168,7 @@
       theme: "light",
       profile: structuredClone(DATA.defaultProfile),
       savedIds: ["ben-tech-bundle", "ben-meal-voucher"],
+      savedInfo: [],
       applications: structuredClone(DATA.defaultApplications),
       documents: structuredClone(DATA.defaultDocuments),
       notifications: structuredClone(DATA.defaultNotifications),
@@ -1851,6 +1855,7 @@
         <div class="detail-section-head">
           ${ICONS.award}
           <h3>Purpose</h3>
+          ${renderInfoBookmarkButton(b, "purpose")}
         </div>
         <p>${escapeHtml(b.purpose || b.description)}</p>
       </div>
@@ -1859,7 +1864,8 @@
         <div class="detail-section-head">
           ${ICONS.checkCircle}
           <h3>Eligibility Requirements</h3>
-          <span class="badge ${b.match.eligible ? "badge-success" : "badge-warning"}" style="margin-left:auto">${b.match.eligible ? "Likely Eligible" : "Check Criteria"}</span>
+          <span class="badge ${b.match.eligible ? "badge-success" : "badge-warning"}">${b.match.eligible ? "Likely Eligible" : "Check Criteria"}</span>
+          ${renderInfoBookmarkButton(b, "eligibility")}
         </div>
         <ul class="check-list">
           ${b.eligibility.map(item => `<li>${ICONS.checkCircle}<span>${escapeHtml(item)}</span></li>`).join("")}
@@ -1870,6 +1876,7 @@
         <div class="detail-section-head">
           ${ICONS.file}
           <h3>Required Documents</h3>
+          ${renderInfoBookmarkButton(b, "documents")}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           ${b.documents.map(doc => {
@@ -1884,6 +1891,7 @@
         <div class="detail-section-head">
           ${ICONS.checkCircle}
           <h3>Step-by-Step Application Guidance</h3>
+          ${renderInfoBookmarkButton(b, "guidance")}
         </div>
         <p class="procedure-intro">Follow these ${b.steps.length} steps to prepare and complete your ${escapeHtml(b.title)} application.</p>
         <ol class="procedure-list" aria-label="Application steps for ${escapeHtml(b.title)}">
@@ -1900,6 +1908,7 @@
         <div class="detail-section-head">
           ${ICONS.clock}
           <h3>Deadline</h3>
+          ${renderInfoBookmarkButton(b, "deadline")}
         </div>
         <p>${b.deadline ? `Submit by ${escapeHtml(b.deadlineLabel)}.` : "Applications are accepted on a rolling basis."}</p>
       </div>
@@ -1918,6 +1927,13 @@
     document.getElementById("modal-save-btn").addEventListener("click", () => {
       toggleSave(b.id);
       openBenefitModal(b.id);
+    });
+
+    modalBody.querySelectorAll("[data-toggle-info-save]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        toggleInfoSave(btn.dataset.toggleInfoSave, btn.dataset.infoSection);
+        openBenefitModal(b.id);
+      });
     });
 
     const applyBtn = document.getElementById("modal-apply-btn");
@@ -2065,6 +2081,41 @@
     renderView();
   }
 
+  function getBenefitInfo(benefit, section) {
+    const info = {
+      purpose: { label: "Purpose", detail: benefit.purpose || benefit.description },
+      eligibility: { label: "Eligibility requirements", detail: (benefit.eligibility || []).join(" • ") },
+      documents: { label: "Required documents", detail: (benefit.documents || []).join(" • ") },
+      guidance: { label: "Application guidance", detail: (benefit.steps || []).join(" ") },
+      deadline: { label: "Deadline", detail: benefit.deadline ? `Submit by ${benefit.deadlineLabel}.` : "Applications are accepted on a rolling basis." }
+    };
+    return info[section] || null;
+  }
+
+  function renderInfoBookmarkButton(benefit, section) {
+    const info = getBenefitInfo(benefit, section);
+    const id = `${benefit.id}:${section}`;
+    const isSaved = state.savedInfo.some(item => item.id === id);
+    return `
+      <button type="button" class="btn btn-ghost btn-sm info-bookmark-btn" data-toggle-info-save="${escapeHtml(benefit.id)}" data-info-section="${section}" aria-pressed="${isSaved}" aria-label="${isSaved ? "Remove saved" : "Save"} ${escapeHtml(info.label)}">
+        ${ICONS.bookmark}<span>${isSaved ? "Saved" : "Save info"}</span>
+      </button>
+    `;
+  }
+
+  function toggleInfoSave(benefitId, section) {
+    const id = `${benefitId}:${section}`;
+    const index = state.savedInfo.findIndex(item => item.id === id);
+    if (index >= 0) {
+      state.savedInfo.splice(index, 1);
+      showToast("Information bookmark removed");
+    } else {
+      state.savedInfo.push({ id, benefitId, section, savedAt: formatToday() });
+      showToast("Important information saved");
+    }
+    saveState();
+  }
+
   // =========================================================
   // View: Activities (Timeline + Applications Quick Manage)
   // =========================================================
@@ -2202,6 +2253,23 @@
       });
     });
 
+    state.savedInfo.forEach(saved => {
+      const ben = DATA.benefits.find(b => b.id === saved.benefitId);
+      const info = ben && getBenefitInfo(ben, saved.section);
+      if (!ben || !info) return;
+      items.push({
+        type: "savedInfo",
+        title: `${info.label}: ${ben.title}`,
+        detail: info.detail,
+        meta: `Saved ${saved.savedAt || "for later"}`,
+        badge: "badge-violet",
+        badgeText: "Saved Info",
+        icon: "bookmark",
+        tone: "violet",
+        action: { label: "Open Benefit", benefitId: ben.id }
+      });
+    });
+
     const filtered = activityFilter === "all"
       ? items
       : items.filter(i => i.type === activityFilter);
@@ -2215,7 +2283,8 @@
             ["all", `All (${items.length})`],
             ["applications", `Applications (${items.filter(i => i.type === "applications").length})`],
             ["documents", `Documents (${items.filter(i => i.type === "documents").length})`],
-            ["saved", `Saved (${items.filter(i => i.type === "saved").length})`]
+            ["saved", `Saved Benefits (${items.filter(i => i.type === "saved").length})`],
+            ["savedInfo", `Saved Info (${items.filter(i => i.type === "savedInfo").length})`]
           ].map(([key, label]) => `
             <button type="button" class="chip ${activityFilter === key ? "is-active" : ""}" data-act-filter="${key}">${label}</button>
           `).join("")}

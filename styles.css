@@ -2577,6 +2577,7 @@ svg {
 .detail-section-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -2591,6 +2592,12 @@ svg {
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--text);
+}
+
+.detail-section-head .info-bookmark-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .detail-section-box > p {
