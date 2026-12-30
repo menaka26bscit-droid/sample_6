@@ -77,6 +77,10 @@
         </button>
       </div>
 
+      <button class="splash-signin-link" id="splash-login" type="button">
+        Already have an account? <strong>Sign in</strong>
+      </button>
+
       <div class="splash-loader" aria-hidden="true">
         <div class="splash-loader-track">
           <div class="splash-loader-fill"></div>
@@ -138,8 +142,9 @@
           </div>
           <p>Need help with a grant or verification letter? Free 1-on-1 guidance.</p>
           <div style="display:flex;flex-direction:column;gap:6px">
-            <button class="btn btn-primary btn-sm btn-block" data-nav="register" type="button">Student Registration</button>
-            <button class="btn btn-secondary btn-sm btn-block" data-nav="support" type="button">Contact Advisor</button>
+            <button class="btn btn-primary btn-sm btn-block" id="sidebar-auth-btn" type="button">Sign In</button>
+            <button class="btn btn-secondary btn-sm btn-block" data-nav="register" type="button">Student Registration</button>
+            <button class="btn btn-ghost btn-sm btn-block" data-nav="support" type="button">Contact Advisor</button>
           </div>
         </div>
 
@@ -178,6 +183,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
             <input type="search" id="global-search-input" placeholder="Search grants, transit, tech..." aria-label="Search student benefits" />
           </div>
+
+          <button class="btn btn-secondary btn-sm" id="topbar-auth-btn" type="button">Sign In</button>
 
           <button class="icon-btn" id="splash-replay" type="button" aria-label="Show welcome splash screen" title="Welcome screen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L18.7 9.7l-4.9 1.8L12 16.4l-1.8-4.9-4.9-1.8 4.9-1.8L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>

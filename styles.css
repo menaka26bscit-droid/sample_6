@@ -2374,6 +2374,49 @@ svg {
   border-color: rgba(255, 255, 255, 0.55);
 }
 
+.splash-signin-link {
+  margin-top: 14px;
+  background: transparent;
+  border: 0;
+  color: rgba(219, 234, 254, 0.9);
+  font-size: 0.85rem;
+  animation: splash-rise 0.65s ease 0.48s both;
+}
+
+.splash-signin-link strong {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.splash-signin-link:hover {
+  color: #ffffff;
+}
+
+.demo-hint-box {
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-soft-border);
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.demo-hint-box strong {
+  color: var(--primary);
+}
+
+.lockout-banner {
+  background: var(--danger-soft);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  color: var(--danger);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
 .splash-cta {
   display: inline-flex;
   align-items: center;

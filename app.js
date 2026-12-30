@@ -6,6 +6,11 @@
 (() => {
   const DATA = window.EDUVIA_DATA;
   const STORAGE_KEY = "eduvia_state_v1";
+  const ACCOUNTS_KEY = "eduvia_auth_accounts_v1";
+  const SESSION_KEY = "eduvia_session_v1";
+  const AUTH_LOCK_KEY = "eduvia_auth_lock_v1";
+  const MAX_LOGIN_ATTEMPTS = 5;
+  const LOCKOUT_MS = 30000;
 
   // Crisp inline SVG icon library
   const ICONS = {
@@ -45,6 +50,7 @@
     activities: { title: "Activities", subtitle: "Track applications, document uploads, and recent updates" },
     progress: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
     register: { title: "Student Registration", subtitle: "Create your Eduvia account with basic academic details" },
+    login: { title: "Student Sign In", subtitle: "Securely access your Eduvia benefits, documents, and progress" },
     dashboard: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
     applications: { title: "Applications", subtitle: "Monitor submissions, upload notes, and track approvals" },
     support: { title: "Help Center", subtitle: "FAQs, emergency aid lines, and 1-on-1 advisor requests" }
@@ -196,14 +202,168 @@
       .reduce((sum, b) => sum + b.valueAnnual, 0);
   }
 
+  // =========================================================
+  // Client-side Secure Auth Helpers (Web Crypto Salted Hash)
+  // =========================================================
+  function randomHex(byteLen = 16) {
+    const arr = new Uint8Array(byteLen);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function hashPassword(password, salt) {
+    const input = `${salt}:${password}:eduvia-v1`;
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      let buf = new TextEncoder().encode(input);
+      // Lightweight key-stretching loop (500 rounds SHA-256)
+      for (let i = 0; i < 500; i++) {
+        buf = new Uint8Array(await window.crypto.subtle.digest("SHA-256", buf));
+      }
+      return Array.from(buf, b => b.toString(16).padStart(2, "0")).join("");
+    }
+    // Fallback digest only if SubtleCrypto is unavailable in browser
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return "fb-" + (h >>> 0).toString(16);
+  }
+
+  function loadAccounts() {
+    try {
+      return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveAccounts(accounts) {
+    try {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    } catch (_) {}
+  }
+
+  function loadSession() {
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const sess = JSON.parse(raw);
+      if (!sess || !sess.token || !sess.email || (sess.expiresAt && Date.now() > sess.expiresAt)) {
+        clearSessionStorage();
+        return null;
+      }
+      return sess;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function clearSessionStorage() {
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function createSession(email, remember = false) {
+    const ttl = remember ? 7 * 24 * 60 * 60 * 1000 : 2 * 60 * 60 * 1000;
+    const sess = {
+      email: email.toLowerCase(),
+      token: randomHex(24),
+      issuedAt: Date.now(),
+      expiresAt: Date.now() + ttl,
+      remember: Boolean(remember)
+    };
+    clearSessionStorage();
+    try {
+      (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(sess));
+    } catch (_) {}
+    currentSession = sess;
+    return sess;
+  }
+
+  function loadLockState() {
+    try {
+      return JSON.parse(localStorage.getItem(AUTH_LOCK_KEY) || '{"attempts":0,"until":0}');
+    } catch (_) {
+      return { attempts: 0, until: 0 };
+    }
+  }
+
+  function saveLockState(lock) {
+    try {
+      localStorage.setItem(AUTH_LOCK_KEY, JSON.stringify(lock));
+    } catch (_) {}
+  }
+
+  async function ensureDemoAccount() {
+    const accounts = loadAccounts();
+    const demoEmail = "maya.patel@state.edu";
+    if (!accounts[demoEmail]) {
+      const salt = randomHex(16);
+      const hash = await hashPassword("Eduvia2026!", salt);
+      accounts[demoEmail] = {
+        email: demoEmail,
+        salt,
+        hash,
+        createdAt: formatToday(),
+        profile: structuredClone(DATA.defaultProfile)
+      };
+      saveAccounts(accounts);
+    }
+  }
+
+  let currentSession = loadSession();
+
+  function isAuthenticated() {
+    return Boolean(currentSession && currentSession.token && Date.now() <= currentSession.expiresAt);
+  }
+
+  function logoutUser() {
+    clearSessionStorage();
+    currentSession = null;
+    state.notifications.unshift({
+      id: "n-" + Date.now(),
+      title: "Signed out successfully",
+      body: "Your Eduvia session token has been cleared from this device.",
+      time: "Just now",
+      unread: false,
+      target: "login"
+    });
+    saveState();
+    syncChrome();
+    closeModal();
+    showToast("You have been logged out securely");
+    navigate("login");
+  }
+
   // Sync theme, header, profile chips, and badges
   function syncChrome() {
     document.documentElement.setAttribute("data-theme", state.theme);
-    const initials = getInitials(state.profile.name).toUpperCase();
+    const authed = isAuthenticated();
+    const initials = authed ? getInitials(state.profile.name).toUpperCase() : "G";
     document.getElementById("sidebar-avatar").textContent = initials;
     document.getElementById("top-avatar").textContent = initials;
-    document.getElementById("sidebar-name").textContent = state.profile.name;
-    document.getElementById("sidebar-school").textContent = `${state.profile.school} · ${state.profile.year}`;
+    document.getElementById("sidebar-name").textContent = authed ? state.profile.name : "Guest Student";
+    document.getElementById("sidebar-school").textContent = authed
+      ? `${state.profile.school} · Signed in`
+      : "Not signed in";
+
+    const sidebarAuthBtn = document.getElementById("sidebar-auth-btn");
+    const topbarAuthBtn = document.getElementById("topbar-auth-btn");
+    if (sidebarAuthBtn) {
+      sidebarAuthBtn.textContent = authed ? "Log Out" : "Sign In";
+      sidebarAuthBtn.className = authed ? "btn btn-danger-soft btn-sm btn-block" : "btn btn-primary btn-sm btn-block";
+    }
+    if (topbarAuthBtn) {
+      topbarAuthBtn.textContent = authed ? "Log Out" : "Sign In";
+      topbarAuthBtn.className = authed ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm";
+    }
 
     const eligibleCount = getEnrichedBenefits().filter(b => b.match.eligible).length;
     document.getElementById("nav-benefits-count").textContent = eligibleCount;
@@ -1339,11 +1499,18 @@
           </div>
         </div>
         <div class="modal-footer-actions">
+          ${isAuthenticated() ? `<button type="button" class="btn btn-danger-soft" id="modal-logout-btn" style="margin-right:auto">Log Out</button>` : `<button type="button" class="btn btn-soft" id="modal-login-btn" style="margin-right:auto">Sign In</button>`}
           <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
           <button type="submit" class="btn btn-primary">Save Changes</button>
         </div>
       </form>
     `);
+
+    document.getElementById("modal-logout-btn")?.addEventListener("click", logoutUser);
+    document.getElementById("modal-login-btn")?.addEventListener("click", () => {
+      closeModal();
+      navigate("login");
+    });
 
     document.getElementById("profile-form").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1886,10 +2053,10 @@
       if (inp) inp.classList.toggle("is-invalid", Boolean(msg));
     };
 
-    document.getElementById("register-form").addEventListener("submit", (e) => {
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("reg-name").value.trim();
-      const email = document.getElementById("reg-email").value.trim();
+      const email = document.getElementById("reg-email").value.trim().toLowerCase();
       const pw = pwInput.value;
       const confirm = document.getElementById("reg-confirm").value;
       const school = document.getElementById("reg-school").value.trim();
@@ -1914,8 +2081,7 @@
         return;
       }
 
-      // Persist non-sensitive profile details only (never store raw password)
-      state.profile = {
+      const newProfile = {
         ...state.profile,
         name,
         email,
@@ -1929,10 +2095,26 @@
         registered: true,
         studentId: state.profile.studentId || ("EDV-2026-" + Math.floor(10000 + Math.random() * 89999))
       };
+
+      // Hash password with fresh per-user salt (never store plaintext password)
+      const salt = randomHex(16);
+      const hash = await hashPassword(pw, salt);
+      const accounts = loadAccounts();
+      accounts[email] = {
+        email,
+        salt,
+        hash,
+        createdAt: formatToday(),
+        profile: newProfile
+      };
+      saveAccounts(accounts);
+      createSession(email, false);
+
+      state.profile = newProfile;
       state.notifications.unshift({
         id: "n-" + Date.now(),
         title: `Welcome to Eduvia, ${name.split(" ")[0]}!`,
-        body: `Account created for ${school}. Your benefit matches have been refreshed.`,
+        body: `Account created and signed in for ${school}.`,
         time: "Just now",
         unread: true,
         target: "explore"
@@ -1940,8 +2122,182 @@
       saveState();
       syncChrome();
       registerComplete = true;
-      showToast("Student account created!");
+      showToast("Account created & signed in securely!");
       renderRegister(root);
+    });
+  }
+
+  // =========================================================
+  // View: Secure Student Login Page
+  // =========================================================
+  function renderLogin(root) {
+    const lock = loadLockState();
+    const remainingSec = Math.max(0, Math.ceil((lock.until - Date.now()) / 1000));
+    const isLocked = remainingSec > 0;
+    const authed = isAuthenticated();
+
+    if (authed) {
+      root.innerHTML = `
+        <section class="card card-pad register-success" style="max-width:560px;margin:12px auto">
+          <div class="register-success-icon">${ICONS.shield}</div>
+          <h2 style="font-size:1.35rem;font-weight:800">You are signed in</h2>
+          <p class="muted-sm">Active session for <strong>${escapeHtml(state.profile.email)}</strong> (${escapeHtml(state.profile.name)}).</p>
+          <p class="muted-sm">Session expires ${new Date(currentSession.expiresAt).toLocaleString()}.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px">
+            <button class="btn btn-primary" data-nav="explore" type="button">Go to Student Benefits</button>
+            <button class="btn btn-danger-soft" id="login-logout-now" type="button">Log Out</button>
+          </div>
+        </section>
+      `;
+      document.getElementById("login-logout-now").addEventListener("click", logoutUser);
+      return;
+    }
+
+    root.innerHTML = `
+      <section class="register-layout">
+        <aside class="register-aside" aria-label="Security highlights">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.16);display:grid;place-items:center">
+              ${ICONS.shield}
+            </span>
+            <strong style="font-size:1.1rem">Protected Sign In</strong>
+          </div>
+          <h2>Safe, reliable access to your student benefits.</h2>
+          <p>Your login uses salted SHA-256 password hashing, random session tokens with expiration, and automatic brute-force lockout protection.</p>
+          <ul class="register-perks">
+            <li>${ICONS.checkCircle}<span>Zero plaintext password storage anywhere in your browser</span></li>
+            <li>${ICONS.checkCircle}<span>Auto-expiring session tokens (2h standard / 7d remembered)</span></li>
+            <li>${ICONS.checkCircle}<span>Rate-limited login attempts with 30-second cooldown</span></li>
+          </ul>
+          <div style="padding-top:14px;border-top:1px solid rgba(255,255,255,0.16);font-size:0.8rem;color:rgba(219,234,254,0.82)">
+            Security note: This frontend prototype simulates authentication locally. For production, pair with HTTPS, HttpOnly cookies, and server-side Argon2/bcrypt verification.
+          </div>
+        </aside>
+
+        <div class="card register-card">
+          <div class="section-header" style="margin-bottom:14px">
+            <div>
+              <h2>Student Sign In</h2>
+              <p>Sign in with your registered email and password</p>
+            </div>
+          </div>
+
+          <div class="demo-hint-box" style="margin-bottom:16px">
+            <strong>Demo Student Account:</strong><br/>
+            Email: <code>maya.patel@state.edu</code> · Password: <code>Eduvia2026!</code>
+          </div>
+
+          ${isLocked ? `<div class="lockout-banner" id="lockout-banner" style="margin-bottom:14px">Too many failed attempts. Please wait <span id="lockout-sec">${remainingSec}</span>s before trying again.</div>` : ""}
+
+          <form id="login-form" class="form-stack" novalidate>
+            <div class="field">
+              <label for="login-email">Student Email</label>
+              <input id="login-email" type="email" placeholder="you@university.edu" autocomplete="email" required value="maya.patel@state.edu" ${isLocked ? "disabled" : ""} />
+              <span class="field-error" id="err-login-email" hidden></span>
+            </div>
+
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="input-wrap">
+                <input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required ${isLocked ? "disabled" : ""} />
+                <button class="input-eye-btn" type="button" id="toggle-login-pw" aria-label="Show or hide password">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+                </button>
+              </div>
+              <span class="field-error" id="err-login-password" hidden></span>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="login-remember" type="checkbox" />
+              <span>Keep me signed in on this device for 7 days</span>
+            </label>
+
+            <span class="field-error" id="err-login-general" hidden></span>
+
+            <button class="btn btn-primary btn-block" id="login-submit-btn" type="submit" ${isLocked ? "disabled" : ""}>
+              <span>Sign In</span>
+              ${ICONS.arrowRight}
+            </button>
+
+            <div style="text-align:center;font-size:0.86rem;color:var(--text-muted);padding-top:4px">
+              New to Eduvia?
+              <button class="btn-link" type="button" data-nav="register">Create Student Account</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    `;
+
+    if (isLocked) {
+      const timer = setInterval(() => {
+        const left = Math.max(0, Math.ceil((loadLockState().until - Date.now()) / 1000));
+        const span = document.getElementById("lockout-sec");
+        if (!span) { clearInterval(timer); return; }
+        if (left <= 0) {
+          clearInterval(timer);
+          saveLockState({ attempts: 0, until: 0 });
+          renderLogin(root);
+        } else {
+          span.textContent = left;
+        }
+      }, 1000);
+      return;
+    }
+
+    document.getElementById("toggle-login-pw").addEventListener("click", () => {
+      const inp = document.getElementById("login-password");
+      inp.type = inp.type === "password" ? "text" : "password";
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await ensureDemoAccount();
+      const email = document.getElementById("login-email").value.trim().toLowerCase();
+      const pw = document.getElementById("login-password").value;
+      const remember = document.getElementById("login-remember").checked;
+      const genErr = document.getElementById("err-login-general");
+      genErr.hidden = true;
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        genErr.textContent = "Please enter a valid student email address.";
+        genErr.hidden = false;
+        return;
+      }
+      if (!pw) {
+        genErr.textContent = "Please enter your password.";
+        genErr.hidden = false;
+        return;
+      }
+
+      const accounts = loadAccounts();
+      const acct = accounts[email];
+      const computed = acct ? await hashPassword(pw, acct.salt) : "";
+
+      if (!acct || computed !== acct.hash) {
+        const curLock = loadLockState();
+        const attempts = curLock.attempts + 1;
+        if (attempts >= MAX_LOGIN_ATTEMPTS) {
+          saveLockState({ attempts, until: Date.now() + LOCKOUT_MS });
+          showToast("Too many failed attempts — account temporarily locked");
+          renderLogin(root);
+          return;
+        }
+        saveLockState({ attempts, until: 0 });
+        genErr.textContent = `Invalid email or password. (${MAX_LOGIN_ATTEMPTS - attempts} attempts remaining)`;
+        genErr.hidden = false;
+        return;
+      }
+
+      // Success: clear lockout, create token session, hydrate profile
+      saveLockState({ attempts: 0, until: 0 });
+      createSession(email, remember);
+      if (acct.profile) {
+        state.profile = { ...state.profile, ...acct.profile };
+      }
+      saveState();
+      syncChrome();
+      showToast(`Welcome back, ${state.profile.name.split(" ")[0]}!`);
+      navigate("explore");
     });
   }
 
@@ -1949,6 +2305,7 @@
   function renderView() {
     const root = document.getElementById("main-content");
     if (currentView === "progress" || currentView === "dashboard") renderProgress(root);
+    else if (currentView === "login") renderLogin(root);
     else if (currentView === "register") renderRegister(root);
     else if (currentView === "explore") renderExplore(root);
     else if (currentView === "eligibility") renderEligibility(root);
@@ -2055,7 +2412,18 @@
     registerComplete = false;
     navigate("register");
   });
+  document.getElementById("splash-login")?.addEventListener("click", () => {
+    hideSplash();
+    navigate("login");
+  });
   document.getElementById("splash-skip")?.addEventListener("click", hideSplash);
+
+  const handleAuthBtn = () => {
+    if (isAuthenticated()) logoutUser();
+    else navigate("login");
+  };
+  document.getElementById("sidebar-auth-btn")?.addEventListener("click", handleAuthBtn);
+  document.getElementById("topbar-auth-btn")?.addEventListener("click", handleAuthBtn);
   document.getElementById("splash-replay")?.addEventListener("click", showSplash);
 
   document.addEventListener("keydown", (e) => {
@@ -2071,7 +2439,8 @@
     }
   });
 
-  // Initialize from hash if present
+  // Initialize from hash if present & seed demo account
+  ensureDemoAccount();
   const initialHash = window.location.hash.replace("#", "");
   if (VIEW_META[initialHash]) currentView = initialHash;
   syncChrome();
