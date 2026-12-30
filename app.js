@@ -51,7 +51,7 @@
     progress: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
     register: { title: "Student Registration", subtitle: "Create your Eduvia account with basic academic details" },
     login: { title: "Student Sign In", subtitle: "Securely access your Eduvia benefits, documents, and progress" },
-    dashboard: { title: "Progress", subtitle: "Your overall readiness, approvals, and estimated annual savings" },
+    dashboard: { title: "Student Dashboard", subtitle: "Available benefits, deadlines, and important updates" },
     applications: { title: "Applications", subtitle: "Monitor submissions, upload notes, and track approvals" },
     support: { title: "Help Center", subtitle: "FAQs, emergency aid lines, and 1-on-1 advisor requests" }
   };
@@ -96,7 +96,7 @@
   }
 
   let state = loadState();
-  let currentView = "explore";
+  let currentView = "dashboard";
   let exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
   let appStatusTab = "all";
   let activityFilter = "all";
@@ -390,8 +390,7 @@
   }
 
   function navigate(view) {
-    if (!VIEW_META[view]) view = "explore";
-    if (view === "dashboard") view = "progress";
+    if (!VIEW_META[view]) view = "dashboard";
     currentView = view;
     if (view === "eligibility") {
       wizardDraft = { ...state.profile };
@@ -566,6 +565,27 @@
           <div class="card card-pad">
             <div class="section-header" style="margin-bottom:12px">
               <div>
+                <h2>Important Updates</h2>
+                <p>${state.notifications.filter(n => n.unread).length} unread alert${state.notifications.filter(n => n.unread).length === 1 ? "" : "s"}</p>
+              </div>
+              <button class="btn-link" id="dash-open-notifs" type="button">View all</button>
+            </div>
+            <div class="stack-list">
+              ${state.notifications.slice(0, 3).map(n => `
+                <button class="list-row" style="width:100%;text-align:left;${n.unread ? "border-color:var(--primary-soft-border);background:var(--primary-soft)" : ""}" type="button" data-dash-notif="${n.id}" data-dash-target="${n.target || "dashboard"}">
+                  <div class="list-row-main">
+                    <strong>${escapeHtml(n.title)}</strong>
+                    <small>${escapeHtml(n.time)} · ${escapeHtml(n.body)}</small>
+                  </div>
+                  ${n.unread ? `<span class="badge badge-primary">New</span>` : `<span class="badge badge-neutral">Read</span>`}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div class="section-header" style="margin-bottom:12px">
+              <div>
                 <h2>Application Tracker</h2>
                 <p>Latest status updates</p>
               </div>
@@ -611,6 +631,17 @@
         </div>
       </section>
     `;
+
+    document.getElementById("dash-open-notifs")?.addEventListener("click", openNotifs);
+    root.querySelectorAll("[data-dash-notif]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const item = state.notifications.find(x => x.id === btn.dataset.dashNotif);
+        if (item) item.unread = false;
+        saveState();
+        syncChrome();
+        navigate(btn.dataset.dashTarget || "dashboard");
+      });
+    });
   }
 
   // =========================================================
@@ -1832,6 +1863,17 @@
         </div>
       </section>
     `;
+
+    document.getElementById("dash-open-notifs")?.addEventListener("click", openNotifs);
+    root.querySelectorAll("[data-dash-notif]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const item = state.notifications.find(x => x.id === btn.dataset.dashNotif);
+        if (item) item.unread = false;
+        saveState();
+        syncChrome();
+        navigate(btn.dataset.dashTarget || "dashboard");
+      });
+    });
   }
 
   // =========================================================
@@ -2304,7 +2346,8 @@
   // Master View Renderer + Delegated Events
   function renderView() {
     const root = document.getElementById("main-content");
-    if (currentView === "progress" || currentView === "dashboard") renderProgress(root);
+    if (currentView === "dashboard") renderDashboard(root);
+    else if (currentView === "progress") renderProgress(root);
     else if (currentView === "login") renderLogin(root);
     else if (currentView === "register") renderRegister(root);
     else if (currentView === "explore") renderExplore(root);
