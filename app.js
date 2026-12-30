@@ -151,7 +151,7 @@
   let exploreFilter = { query: "", category: "all", sort: "match", savedOnly: false };
   let appStatusTab = "all";
   let activityFilter = "all";
-  let learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, complete: false };
+  let learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, answers: [], complete: false };
   let faqQuery = "";
   let openFaqIndex = 0;
   let wizardStep = 0;
@@ -2051,10 +2051,30 @@
             <span class="learning-result-icon ${strongResult ? "is-success" : ""}">${ICONS.checkCircle}</span>
             <div>
               <span class="eyebrow">Learning activity complete</span>
-              <h2 id="learning-title">You scored ${activity.score} out of ${total}</h2>
+              <h2 id="learning-title">Your score: ${activity.score} / ${total} (${Math.round(activity.score / total * 100)}%)</h2>
               <p>${strongResult ? "Great work. You know the key steps for preparing a student benefit application." : "Nice effort. Review the explanations and try again to strengthen your application know-how."}</p>
             </div>
             <button class="btn btn-primary btn-sm" type="button" data-learning-restart>Try Again</button>
+          </div>
+          <div class="learning-results" aria-label="Answer review">
+            ${LEARNING_QUESTIONS.map((question, index) => {
+              const selectedAnswer = activity.answers[index];
+              const isCorrect = selectedAnswer === question.answer;
+              return `
+                <article class="learning-result-item ${isCorrect ? "is-correct" : "is-wrong"}">
+                  <div class="learning-result-head">
+                    <span class="badge ${isCorrect ? "badge-success" : "badge-warning"}">${isCorrect ? "Correct" : "Review"}</span>
+                    <span class="muted-sm">Question ${index + 1}</span>
+                  </div>
+                  <h3>${escapeHtml(question.prompt)}</h3>
+                  <div class="learning-answer-summary">
+                    <p><strong>Your answer</strong><span>${escapeHtml(question.choices[selectedAnswer] ?? "No answer")}</span></p>
+                    <p><strong>Correct answer</strong><span>${escapeHtml(question.choices[question.answer])}</span></p>
+                  </div>
+                  <p class="learning-result-feedback"><strong>Feedback:</strong> ${escapeHtml(question.explanation)}</p>
+                </article>
+              `;
+            }).join("")}
           </div>
         </section>
       `;
@@ -2221,6 +2241,7 @@
         if (learningActivity.selectedAnswer !== null) return;
         const answer = Number(btn.dataset.learningAnswer);
         learningActivity.selectedAnswer = answer;
+        learningActivity.answers[learningActivity.questionIndex] = answer;
         if (answer === LEARNING_QUESTIONS[learningActivity.questionIndex].answer) learningActivity.score++;
         renderActivities(root);
       });
@@ -2237,7 +2258,7 @@
     });
 
     root.querySelector("[data-learning-restart]")?.addEventListener("click", () => {
-      learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, complete: false };
+      learningActivity = { questionIndex: 0, score: 0, selectedAnswer: null, answers: [], complete: false };
       renderActivities(root);
     });
   }
